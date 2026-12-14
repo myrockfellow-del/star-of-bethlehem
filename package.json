@@ -1,0 +1,34 @@
+{
+  "name": "star-of-bethlehem",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "《一頁星光：伯利恆的冬日摺頁》— Star of Bethlehem: A Pop-Up Noel 3D Interactive Christmas Card",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "gsap": "^3.13.0",
+    "lucide-react": "^0.511.0",
+    "postprocessing": "^6.39.6",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.179.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.179.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.8.0",
+    "vite": "^7.0.0"
+  }
+}
