@@ -1,0 +1,249 @@
+diff --git a/src/components/scene/ChristmasScene.tsx b/src/components/scene/ChristmasScene.tsx
+index 71cd032..78bd074 100644
+--- a/src/components/scene/ChristmasScene.tsx
++++ b/src/components/scene/ChristmasScene.tsx
+@@ -224,10 +224,10 @@ export function ChristmasScene(props: ChristmasSceneProps) {
+         </Environment>
+ 
+         {/* Balanced Warm + Moonlit Lighting (prevents oatmeal paper overexposure) */}
+-        <hemisphereLight args={['#8CA8D8', '#2A1D1B', 0.62]} />
++        <hemisphereLight args={['#B9D8FF', '#735344', 0.86]} />
+         <directionalLight
+           position={[5.5, 9.2, 6.8]}
+-          intensity={1.25}
++          intensity={1.65}
+           color="#FFF3DF"
+           castShadow
+           shadow-mapSize-width={2048}
+@@ -243,8 +243,8 @@ export function ChristmasScene(props: ChristmasSceneProps) {
+         {/* Soft cool fill from left/back */}
+         <directionalLight
+           position={[-6, 4.5, -4]}
+-          intensity={0.45}
+-          color="#8EB4E6"
++          intensity={0.93}
++          color="#9CCAFF"
+         />
+ 
+         {/* Luxury Pop-Up Card & Complete 3D Village */}
+diff --git a/src/components/scene/PomPomSnowSystem.tsx b/src/components/scene/PomPomSnowSystem.tsx
+index f00778e..d5566ac 100644
+--- a/src/components/scene/PomPomSnowSystem.tsx
++++ b/src/components/scene/PomPomSnowSystem.tsx
+@@ -9,7 +9,7 @@ interface PomPomSnowSystemProps {
+   onShowToast: (msg: string) => void;
+ }
+ 
+-const SNOW_COUNT = 380;
++const SNOW_COUNT = 540;
+ 
+ const vertexShader = /* glsl */ `
+   attribute float aSize;
+@@ -25,7 +25,7 @@ const vertexShader = /* glsl */ `
+     vec3 pos = position;
+ 
+     float distToBurst = length(pos.xz - uBurstCenter.xz);
+-    float localBoost = 1.0 + uBurstStrength * smoothstep(3.6, 0.0, distToBurst) * 1.5;
++    float localBoost = 1.0 + uBurstStrength * (1.0 - smoothstep(0.0, 3.6, distToBurst)) * 1.5;
+ 
+     float fallHeight = 9.5;
+     pos.y = mod(pos.y - uTime * aSpeed * localBoost, fallHeight);
+@@ -36,7 +36,7 @@ const vertexShader = /* glsl */ `
+ 
+     // Fade smoothly near top spawn and right as flakes touch card floor
+     float fadeBottom = smoothstep(0.1, 0.85, pos.y);
+-    float fadeTop = smoothstep(9.5, 8.2, pos.y);
++    float fadeTop = 1.0 - smoothstep(8.2, 9.5, pos.y);
+     vAlpha = fadeBottom * fadeTop * 0.84;
+ 
+     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+@@ -55,7 +55,7 @@ const fragmentShader = /* glsl */ `
+     if (d > 0.5) discard;
+ 
+     // Soft-edged cream-white felt pom-pom snowflakes
+-    float softEdge = smoothstep(0.5, 0.12, d);
++    float softEdge = 1.0 - smoothstep(0.12, 0.5, d);
+     vec3 creamColor = vec3(0.99, 0.975, 0.945);
+     gl_FragColor = vec4(creamColor, softEdge * vAlpha);
+   }
+@@ -63,7 +63,7 @@ const fragmentShader = /* glsl */ `
+ 
+ const CLOUDS: Array<{ id: number; pos: [number, number, number]; scale: number }> = [
+   { id: 0, pos: [-3.15, 5.25, -1.35], scale: 0.92 },
+-  { id: 1, pos: [0.1, 5.75, -2.05], scale: 1.05 },
++  { id: 1, pos: [1.35, 5.66, -2.05], scale: 1.05 },
+   { id: 2, pos: [3.15, 5.18, -1.25], scale: 0.9 },
+ ];
+ 
+@@ -149,20 +149,20 @@ export function PomPomSnowSystem({
+     const speeds = new Float32Array(SNOW_COUNT);
+ 
+     for (let i = 0; i < SNOW_COUNT; i++) {
+-      const layer = i % 3;
++      const layer = i % 12;
+       positions[i * 3] = (Math.random() - 0.5) * 14.5;
+       positions[i * 3 + 1] = Math.random() * 9.5;
+       positions[i * 3 + 2] =
+         layer === 0
+           ? 2.2 + Math.random() * 3.0 // front delicate flakes
+-          : layer === 1
+-            ? -2.2 + Math.random() * 4.4 // mid stage
++          : layer < 9
++            ? -2.37 + Math.random() * 1.52 // behind tree, inside arch
+             : -6.5 + Math.random() * 4.2; // background
+ 
+       sizes[i] =
+         layer === 0
+           ? 6.5 + Math.random() * 4.0
+-          : layer === 1
++          : layer < 9
+             ? 5.5 + Math.random() * 3.5
+             : 4.0 + Math.random() * 2.5;
+ 
+diff --git a/src/components/scene/PopUpCardBase.tsx b/src/components/scene/PopUpCardBase.tsx
+index 44435c0..ac9025b 100644
+--- a/src/components/scene/PopUpCardBase.tsx
++++ b/src/components/scene/PopUpCardBase.tsx
+@@ -1,9 +1,11 @@
++/// <reference types="vite/client" />
+ import { useMemo, useRef, type ReactNode } from 'react';
++import { useTexture } from '@react-three/drei';
+ import { useFrame } from '@react-three/fiber';
+ import * as THREE from 'three';
+ import { PALETTE } from '../../constants/palette';
+ import {
+-  getCardCoverTextures,
++
+   getCardInteriorBackdropTexture,
+   getRinkColorMap,
+   getRinkRoughnessMap,
+@@ -90,11 +92,13 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
+   const popUpStageRef = useRef<THREE.Group>(null);
+ 
+   const velvetBump = useMemo(() => getVelvetPaperBumpMap(), []);
+-  const {
+-    map: coverMap,
+-    metalnessMap: coverMetalMap,
+-    roughnessMap: coverRoughMap,
+-  } = useMemo(() => getCardCoverTextures(), []);
++  const [coverMap, coverMetalMap] = useTexture([
++    import.meta.env.BASE_URL + 'jolly/wishing-tree.png',
++    import.meta.env.BASE_URL + 'jolly/foil.png',
++  ]);
++  coverMap.colorSpace = THREE.SRGBColorSpace;
++  coverMetalMap.colorSpace = THREE.NoColorSpace;
++  const drifts = useMemo(makeSnowDrifts, []);
+   const interiorBackdropMap = useMemo(() => getCardInteriorBackdropTexture(), []);
+   const rinkColorMap = useMemo(() => getRinkColorMap(), []);
+   const rinkRoughness = useMemo(() => getRinkRoughnessMap(), []);
+@@ -364,12 +368,11 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
+             <meshPhysicalMaterial
+               map={coverMap}
+               metalnessMap={coverMetalMap}
+-              roughnessMap={coverRoughMap}
+               emissive="#E8C55C"
+               emissiveMap={coverMetalMap}
+-              emissiveIntensity={0.38}
+-              metalness={0.62}
+-              roughness={0.85}
++              emissiveIntensity={0.53}
++              metalness={0.64}
++              roughness={0.54}
+               sheen={0.5}
+               sheenColor="#C44852"
+               bumpMap={velvetBump}
+@@ -439,8 +442,45 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
+ 
+       {/* ===== POP-UP 3D STAGE CONTENTS ===== */}
+       <group ref={popUpStageRef} position={[0, 0.03, 0]}>
++        <mesh geometry={drifts} receiveShadow>
++          <meshStandardMaterial color="#EDF6FF" roughness={0.94} />
++        </mesh>
++        <pointLight position={[0, 3.5, -1.75]} color="#ABDFFF" intensity={3.8} distance={5.6} />
+         {children}
+       </group>
+     </group>
+   );
+ }
++
++// A single indexed ring grows with the pop-up stage. Leave the rink and seat edges clear.
++function makeSnowDrifts() {
++  const positions: number[] = [];
++  const indices: number[] = [];
++  const count = 144;
++  for (let j = 0; j <= 18; j++) {
++    for (let i = 0; i < count; i++) {
++      const a = i * Math.PI * 2 / count;
++      const c = Math.cos(a), q = Math.sin(a);
++      const radius = (Math.abs(c / 4.29) ** 6 + Math.abs(q / 3.03) ** 6) ** (-1 / 6);
++      const t = Math.min(1, j / 16);
++      const d = THREE.MathUtils.lerp(2.76, radius - 0.25 * q, t);
++      const x = d * c, z = 0.25 + d * q;
++      const bank = 0.26 + 0.07 * Math.sin(4 * x + z) + 0.05 * Math.cos(6 * z - x);
++      const front = 1 - 0.88 * THREE.MathUtils.smoothstep(z, 1.2, 2.58);
++      const rise = THREE.MathUtils.smoothstep(d, 2.76, 3.28);
++      const lip = 1 - THREE.MathUtils.smoothstep(j, 14, 18);
++      const y = j === 18 ? -0.009 : 0.012 + (0.024 + bank * rise * front) * lip;
++      positions.push(x, y, z);
++      if (j > 0) {
++        const k = (j - 1) * count + i;
++        const l = (j - 1) * count + (i + 1) % count;
++        indices.push(k, l, k + count, l, l + count, k + count);
++      }
++    }
++  }
++  const geo = new THREE.BufferGeometry();
++  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
++  geo.setIndex(indices);
++  geo.computeVertexNormals();
++  return geo;
++}
+diff --git a/src/components/scene/RockefellerPlushTree.tsx b/src/components/scene/RockefellerPlushTree.tsx
+index a22767c..2f49909 100644
+--- a/src/components/scene/RockefellerPlushTree.tsx
++++ b/src/components/scene/RockefellerPlushTree.tsx
+@@ -234,6 +234,9 @@ export function RockefellerPlushTree({
+   children,
+ }: RockefellerPlushTreeProps) {
+   const treeGroupRef = useRef<THREE.Group>(null);
++  const hop = useRef({ wait: 2.2, elapsed: -1 });
++  const reducedMotion = useMemo(() => typeof window !== 'undefined'
++    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null, []);
+   const starGroupRef = useRef<THREE.Group>(null);
+   const beamRef = useRef<THREE.Mesh>(null);
+   const shakeEnergyRef = useRef(0);
+@@ -540,12 +543,28 @@ export function RockefellerPlushTree({
+     lightsMaterial.uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
+ 
+     if (starGroupRef.current) {
+-      const starScale =
+-        1 +
+-        Math.sin(t * 2.4) * 0.045 +
+-        (isCelebrating ? 0.18 + Math.sin(t * 10) * 0.06 : 0);
+-      starGroupRef.current.scale.setScalar(starScale);
+-      starGroupRef.current.rotation.y = Math.sin(t * 0.85) * 0.22;
++      const state = hop.current;
++      const star = starGroupRef.current;
++      if (openP < 0.98 || reducedMotion?.matches) {
++        state.wait = 2.2;
++        state.elapsed = -1;
++      } else if (state.elapsed < 0) {
++        if (!isCelebrating && (state.wait -= dt) <= 0) state.elapsed = 0;
++      } else {
++        state.elapsed += dt;
++        if (state.elapsed >= 1.08) {
++          state.elapsed = -1;
++          state.wait = 4.5 + Math.random() * 4;
++        }
++      }
++      const u = Math.max(0, state.elapsed / 1.08);
++      const spring = Math.sin(Math.PI * u) ** 2;
++      star.position.y = 4.32 + 0.31 * spring;
++      star.rotation.z = 2 * Math.PI * THREE.MathUtils.smootherstep(u, 0, 1);
++      star.rotation.y = reducedMotion?.matches ? 0 : Math.sin(t * 0.85) * 0.22;
++      star.scale.setScalar(1 + 0.065 * spring +
++        (reducedMotion?.matches ? 0 : Math.sin(t * 2.4) * 0.035) +
++        (isCelebrating ? 0.18 + Math.sin(t * 10) * 0.06 : 0));
+     }
+ 
+     if (beamRef.current) {
