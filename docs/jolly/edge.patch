@@ -1,0 +1,74 @@
+diff --git a/src/components/scene/PopUpCardBase.tsx b/src/components/scene/PopUpCardBase.tsx
+index ac9025b..06b6b91 100644
+--- a/src/components/scene/PopUpCardBase.tsx
++++ b/src/components/scene/PopUpCardBase.tsx
+@@ -92,10 +92,12 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
+   const popUpStageRef = useRef<THREE.Group>(null);
+ 
+   const velvetBump = useMemo(() => getVelvetPaperBumpMap(), []);
+-  const [coverMap, coverMetalMap] = useTexture([
++  const [coverMap, coverMetalMap, coverGlow] = useTexture([
+     import.meta.env.BASE_URL + 'jolly/wishing-tree.png',
+     import.meta.env.BASE_URL + 'jolly/foil.png',
++    import.meta.env.BASE_URL + 'jolly/shine.png',
+   ]);
++  coverGlow.colorSpace = THREE.SRGBColorSpace;
+   coverMap.colorSpace = THREE.SRGBColorSpace;
+   coverMetalMap.colorSpace = THREE.NoColorSpace;
+   const drifts = useMemo(makeSnowDrifts, []);
+@@ -368,9 +370,9 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
+             <meshPhysicalMaterial
+               map={coverMap}
+               metalnessMap={coverMetalMap}
+-              emissive="#E8C55C"
+-              emissiveMap={coverMetalMap}
+-              emissiveIntensity={0.53}
++              emissive="#FFFFFF"
++              emissiveMap={coverGlow}
++              emissiveIntensity={0.84}
+               metalness={0.64}
+               roughness={0.54}
+               sheen={0.5}
+@@ -452,25 +454,30 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
+   );
+ }
+ 
+-// A single indexed ring grows with the pop-up stage. Leave the rink and seat edges clear.
++// A single indexed ring grows with the pop-up stage. Wrap the deck on every side and leave the rink clear.
+ function makeSnowDrifts() {
+   const positions: number[] = [];
+   const indices: number[] = [];
+-  const count = 144;
+-  for (let j = 0; j <= 18; j++) {
++  const count = 320;
++  for (let j = 0; j <= 36; j++) {
+     for (let i = 0; i < count; i++) {
+       const a = i * Math.PI * 2 / count;
+       const c = Math.cos(a), q = Math.sin(a);
+-      const radius = (Math.abs(c / 4.29) ** 6 + Math.abs(q / 3.03) ** 6) ** (-1 / 6);
+-      const t = Math.min(1, j / 16);
+-      const d = THREE.MathUtils.lerp(2.76, radius - 0.25 * q, t);
++      // Cast rays from the rink centre (z = 0.25) to a rounded rectangle.
++      const extent = q >= 0 ? 3.19 : 3.69;
++      const radius = (Math.abs(c / 4.74) ** 30 + Math.abs(q / extent) ** 30) ** (-1 / 30);
++      const t = Math.min(1, j / 28);
++      const d = THREE.MathUtils.lerp(2.67, radius, t);
+       const x = d * c, z = 0.25 + d * q;
+-      const bank = 0.26 + 0.07 * Math.sin(4 * x + z) + 0.05 * Math.cos(6 * z - x);
+-      const front = 1 - 0.88 * THREE.MathUtils.smoothstep(z, 1.2, 2.58);
+-      const rise = THREE.MathUtils.smoothstep(d, 2.76, 3.28);
+-      const lip = 1 - THREE.MathUtils.smoothstep(j, 14, 18);
+-      const y = j === 18 ? -0.009 : 0.012 + (0.024 + bank * rise * front) * lip;
+-      positions.push(x, y, z);
++      const bank = 0.28 + 0.052 * Math.sin(4 * x + z) + 0.043 * Math.cos(6 * z - x);
++      const seat = Math.exp(-(((Math.abs(x) - 1.9) / 0.85) ** 4))
++        * THREE.MathUtils.smoothstep(z, 1.7, 2.55);
++      const rise = THREE.MathUtils.smoothstep(d, 2.67, 3.17);
++      const height = 0.03 + bank * rise * (1 - 0.86 * seat);
++      const curl = Math.PI * Math.max(0, j - 28) / 8;
++      const roll = (0.13 + 0.023 * Math.sin(7 * x + 3 * z)) * Math.sin(curl);
++      const y = THREE.MathUtils.lerp(height, -0.23, 0.5 - 0.5 * Math.cos(curl));
++      positions.push(x + roll * c, y, z + roll * q);
+       if (j > 0) {
+         const k = (j - 1) * count + i;
+         const l = (j - 1) * count + (i + 1) % count;
