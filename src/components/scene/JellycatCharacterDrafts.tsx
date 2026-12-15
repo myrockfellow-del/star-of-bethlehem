@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import {ease,phrase,useAct} from './Performance';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PALETTE } from '../../constants/palette';
@@ -309,7 +310,7 @@ export function SphericalMochiSanta({
   const rootRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
   const hatTipGroupRef = useRef<THREE.Group>(null);
-  const waveEnergyRef = useRef(0);
+  const act=useAct('Santa');
   const lastSignalRef = useRef(waveSignal);
 
   const velourBump = useMemo(() => getVelourPlushBumpMap(), []);
@@ -322,7 +323,7 @@ export function SphericalMochiSanta({
   useEffect(() => {
     if (waveSignal !== lastSignalRef.current) {
       lastSignalRef.current = waveSignal;
-      waveEnergyRef.current = 1.8;
+      act.trigger();
     }
   }, [waveSignal]);
 
@@ -483,27 +484,19 @@ export function SphericalMochiSanta({
     );
   }, []);
 
-  useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime();
-    if (waveEnergyRef.current > 0) {
-      waveEnergyRef.current = Math.max(0, waveEnergyRef.current - delta * 0.75);
+  useFrame(({clock})=>{
+    const t=act.reduced.matches?0:clock.elapsedTime;
+    const age=act.reduced.matches?8:Math.min(8,act.time());
+    const lift=phrase(age,0,.37,1.66,2.22);
+    const wave=phrase(age,.25,.55,1.51,1.92)*Math.sin((age-.37)*12);
+    const bounce=phrase(age,.08,.33,.38,.7);
+    if(rootRef.current){
+      rootRef.current.position.y=position[1]+.058*bounce;
+      rootRef.current.rotation.z=rotation[2]+.018*Math.sin(1.84*t)-.06*lift+.021*wave;
+      rootRef.current.scale.y=scale*(1+.012*Math.sin(t*2)-.052*phrase(age,0,.09,.1,.27));
     }
-    const excited = Math.min(1, waveEnergyRef.current);
-
-    if (rootRef.current) {
-      rootRef.current.position.y =
-        position[1] + Math.abs(Math.sin(t * 7.5)) * 0.05 * excited;
-      rootRef.current.rotation.z =
-        rotation[2] + Math.sin(t * 1.9) * 0.02 + Math.sin(t * 8) * 0.03 * excited;
-    }
-    if (rightArmRef.current) {
-      rightArmRef.current.rotation.z =
-        excited * (0.95 + Math.sin(t * 14) * 0.28);
-    }
-    if (hatTipGroupRef.current) {
-      hatTipGroupRef.current.rotation.z =
-        Math.sin(t * 2.1) * 0.025 + Math.sin(t * 10) * 0.07 * excited;
-    }
+    if(rightArmRef.current)rightArmRef.current.rotation.z=1.28*lift+.29*wave;
+    if(hatTipGroupRef.current)hatTipGroupRef.current.rotation.z=.018*Math.sin(t*2.1)+.058*lift*Math.sin((age-.13)*12);
   });
 
   return (
@@ -514,7 +507,7 @@ export function SphericalMochiSanta({
       scale={scale}
       onClick={(e) => {
         e.stopPropagation();
-        waveEnergyRef.current = 1.7;
+        act.trigger();
         soundFX.playHappyJingle();
         onShowToast?.('Santa waves hello!');
       }}
@@ -719,8 +712,7 @@ export function ShaggyDangleReindeer({
   const rightLegRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
   const noseMatRef = useRef<THREE.MeshStandardMaterial>(null);
-  const bounceEnergyRef = useRef(0);
-  const [noseBright, setNoseBright] = useState(false);
+  const act=useAct('Reindeer');
 
   const velourBump = useMemo(() => getVelourPlushBumpMap(), []);
 
@@ -840,41 +832,29 @@ export function ShaggyDangleReindeer({
     return { left: buildLeg(-1), right: buildLeg(1) };
   }, []);
 
-  useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime();
-    if (bounceEnergyRef.current > 0) {
-      bounceEnergyRef.current = Math.max(0, bounceEnergyRef.current - delta * 1.1);
+  useFrame(({clock})=>{
+    const age=Math.min(6,act.time()), still=act.reduced.matches;
+    const t=still?0:clock.elapsedTime;
+    const alert=still?0:phrase(age,0,.28,1.18,1.92);
+    const nod=still?0:phrase(age,.16,.36,.94,1.33)*Math.sin((age-.16)*11);
+    if(antlersRef.current)antlersRef.current.rotation.z=.088*alert*Math.sin((age-.06)*14);
+    if(headRef.current){
+      headRef.current.rotation.set(.1*nod-.09*alert,.44*alert+.065*Math.sin(1.34*t),
+        .044*Math.sin(1.77*t)+.17*alert);
     }
-    const b = bounceEnergyRef.current;
-
-    if (antlersRef.current) {
-      antlersRef.current.rotation.z = Math.sin(t * 20) * 0.16 * b;
-    }
-    if (headRef.current) {
-      headRef.current.rotation.z =
-        Math.sin(t * 1.8) * 0.03 + Math.sin(t * 14) * 0.06 * b;
-    }
-    if (leftLegRef.current && rightLegRef.current) {
-      leftLegRef.current.rotation.x = Math.sin(t * 2.2) * 0.03 + Math.sin(t * 12) * 0.12 * b;
-      rightLegRef.current.rotation.x =
-        Math.sin(t * 2.2 + Math.PI) * 0.03 + Math.sin(t * 12 + Math.PI) * 0.12 * b;
-    }
-    if (noseMatRef.current) {
-      const targetIntensity = noseBright ? 2.1 : 0.45 + Math.sin(t * 2.8) * 0.15;
-      noseMatRef.current.emissiveIntensity = THREE.MathUtils.lerp(
-        noseMatRef.current.emissiveIntensity,
-        targetIntensity,
-        Math.min(1, delta * 6)
-      );
+    const kick=Math.sin(t*2.2)*.034+.19*nod;
+    if(leftLegRef.current)leftLegRef.current.rotation.x=kick;
+    if(rightLegRef.current)rightLegRef.current.rotation.x=-kick;
+    if(noseMatRef.current){
+      noseMatRef.current.emissiveIntensity=.42+.13*Math.sin(2.8*t)+
+        1.85*phrase(age,0,.2,1.45,2.16)+.52*phrase(age,.73,.86,.94,1.23);
     }
   });
 
   const handleClick = () => {
-    bounceEnergyRef.current = 1.4;
-    setNoseBright(true);
+    act.trigger();
     soundFX.playDing();
     onShowToast?.('A little more glow for the sleigh ride!');
-    window.setTimeout(() => setNoseBright(false), 1600);
   };
 
   return (
@@ -1073,7 +1053,7 @@ export function MinimalistBowtieSnowman({
   onShowToast,
 }: DraftCharacterProps) {
   const bodyRef = useRef<THREE.Group>(null);
-  const spinEnergyRef = useRef(0);
+  const act=useAct('Snowman');
 
   const corduroyBump = useMemo(() => getDeepCorduroyBumpMap(), []);
   const brownCorduroyColor = useMemo(
@@ -1171,18 +1151,14 @@ export function MinimalistBowtieSnowman({
     return geo;
   }, []);
 
-  useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime();
-    if (spinEnergyRef.current > 0) {
-      spinEnergyRef.current = Math.max(0, spinEnergyRef.current - delta * 1.15);
-    }
-    if (bodyRef.current) {
-      bodyRef.current.rotation.z = Math.sin(t * 3.2) * 0.06;
-      bodyRef.current.rotation.y =
-        rotation[1] + spinEnergyRef.current * Math.PI * 3.2;
-      bodyRef.current.position.y =
-        position[1] + Math.abs(Math.sin(t * 3.2)) * 0.015;
-    }
+  useFrame(({clock})=>{
+    if(!bodyRef.current)return;
+    const t=act.reduced.matches?0:clock.elapsedTime;
+    const age=act.reduced.matches?5:act.time();
+    const rise=phrase(age,.07,.54,.68,1.31);
+    bodyRef.current.rotation.z=.06*Math.sin(t*3.2)+.15*rise;
+    bodyRef.current.rotation.y=rotation[1]+4*Math.PI*ease(age,0,1.38);
+    bodyRef.current.position.y=position[1]+.012*Math.abs(Math.sin(t*3.2))+.12*rise;
   });
 
   return (
@@ -1193,7 +1169,7 @@ export function MinimalistBowtieSnowman({
       scale={scale}
       onClick={(e) => {
         e.stopPropagation();
-        spinEnergyRef.current = 1.3;
+        act.trigger();
         soundFX.playHappyJingle();
         onShowToast?.('Ten out of ten for that spin!');
       }}

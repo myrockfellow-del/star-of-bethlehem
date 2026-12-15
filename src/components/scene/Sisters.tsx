@@ -1,3 +1,5 @@
+import {Contact} from './WinterLight';
+import {ease,phrase,useAct} from './Performance';
 import { Fabric, Pile, textile } from './Textiles';
 import { SafetyBeadEye } from './JellycatCharacterDrafts';
 import {memo,useEffect,useMemo,useRef} from 'react';
@@ -196,17 +198,25 @@ function Face({sun=false}:{sun?:boolean}){
 }
 
 function Charis({toast}:{toast:Toast}){
-  const reduced=useMemo(()=>window.matchMedia("(prefers-reduced-motion: reduce)"),[]);
-  const head=useRef<Group>(null), hand=useRef<Group>(null);
+  const act=useAct('Charis');
+  const head=useRef<Group>(null), hand=useRef<Group>(null),phone=useRef<Group>(null);
   useFrame(({clock})=>{
-    if(!head.current || !hand.current || reduced.matches) return;
-    const t=clock.elapsedTime;
-    head.current.rotation.x=.32+.053*Math.sin(t*8.5);
-    head.current.rotation.z=.065*Math.cos(t*4.25);
-    hand.current.position.y=.86+.09*Math.sin(Math.min(t%2.6,.48)*Math.PI/.48);
+    if(!head.current || !hand.current || !phone.current) return;
+    const t=act.reduced.matches?0:clock.elapsedTime;
+    const glance=act.reduced.matches?0:phrase(act.time(),0,.44,1.23,1.94);
+    const beat=Math.sin(8.25*t);
+    const phase=t%5.6;
+    const swipe=(phrase(phase,.64,.94,1.03,1.48)+.65*phrase(phase,1.71,1.94,2,2.3)
+      +phrase(phase,3.58,3.98,4.1,4.46))*(1-glance);
+    head.current.rotation.set((.32+.053*beat)*(1-glance)-.04*glance,
+      -.44*glance,.045*Math.sin(4.125*t)+.14*glance);
+    hand.current.position.set(.132-.024*swipe,.86+.1*swipe-.048*glance,.39-.04*swipe);
+    hand.current.rotation.z=.3*swipe;
+    phone.current.position.y=.944+.018*swipe-.038*glance;
+    phone.current.rotation.x=-.43-.05*swipe+.16*glance;
   });
   return <group position={[-3.08,.025,-.03]} rotation-y={.52} scale={.94}
-    onClick={e=>{e.stopPropagation(); toast('CHARIS')}}>
+    onClick={e=>{e.stopPropagation(); act.trigger();toast('CHARIS')}}>
     <RoundedBox args={[.78,.12,.69]} radius={.05} position={[0,.52,0]} castShadow>
       <Fabric color="#a04a29" finish="wood"/>
     </RoundedBox>
@@ -236,7 +246,7 @@ function Charis({toast}:{toast:Toast}){
         </RoundedBox>
       </group>)}
     </group>
-    <group position={[0,.944,.451]} rotation-x={-.43}>
+    <group ref={phone} position={[0,.944,.451]} rotation-x={-.43}>
       <RoundedBox args={[.235,.386,.047]} radius={.021}><meshStandardMaterial color="#464654" metalness={.4} roughness={.34}/></RoundedBox>
       <Felt p={[.069,.137,.024]} r={[.029,.029,.012]} c={hair}/>
       <pointLight position={[0,.15,-.096]} distance={.85} color="#bccaff" intensity={.078}/>
@@ -249,28 +259,60 @@ function Charis({toast}:{toast:Toast}){
   </group>
 }
 
-export function Elisa({toast,flying=false}:{toast:Toast;flying?:boolean}){
+export function Elisa({toast,flying=false,startedAt}:{toast:Toast;flying?:boolean;startedAt?:number}){
   const root=useRef<Group>(null), legs=useRef<Group[]>([]), arms=useRef<Group[]>([]);
-  const age=useRef(0);
+  const bag=useRef<Group>(null),head=useRef<Group>(null),skirt=useRef<Group>(null);
+  const shadow=useRef<Group>(null),powder=useRef<Group>(null);
+  const start=useRef<number|null>(null);
   const direction=useMemo(()=>Math.random()<.5?-1:1,[]);
-  useFrame((_,dt)=>{
-    if(!root.current) return;
-    const t=age.current+=dt;
-    const u=Math.min(t/4.25,1), beat=Math.sin(t*15);
+  useFrame(()=>{
+    if(!root.current || !head.current || !bag.current || !skirt.current) return;
+    const now=performance.now();
+    start.current??=now;
+    const t=Math.max(0,(now-(startedAt??start.current))*.001);
+    const u=Math.min(t/4.25,1), phase=t*4*Math.PI, beat=Math.sin(phase);
+    const release=ease(t,2.57,3.14);
+    const look=phrase(t,1.42,1.99,2.62,3.17);
     if(!flying){
-      const x=direction*(2*u-1)*1.39;
-      root.current.position.set(x,.314+.075*Math.abs(beat),2.87-.049*x*x);
-      root.current.rotation.y=direction*1.05+.3*x;
-      root.current.rotation.z=-direction*.14;
-      root.current.scale.setScalar(.71*Math.min(1,u*10,(1-u)*10));
+      // Eight shoes per two seconds. Each planted foot crosses under the hip.
+      const x=direction*(2*u-1)*3.14;
+      const z=2.94-.014*x*x;
+      const scale=.71*phrase(u,0,.085,.915,1);
+      const hop=.086*beat*beat;
+      root.current.position.set(x,.032+scale*(.274+hop),z);
+      root.current.rotation.set(.12,direction*1.31+.07*x,-direction*.038);
+      root.current.scale.setScalar(scale);
+      if(shadow.current){
+        shadow.current.position.set(x,.025,z);
+        shadow.current.scale.setScalar(scale*(1-hop*2));
+      }
+      powder.current?.children.forEach((flake,i)=>{
+        const life=(t*4+i*.077)%1;
+        flake.position.set(x-direction*(.09+life*(.28+.035*i)),.046+(.1+.018*i)*4*life*(1-life),z+.12*Math.sin(i*12)*life);
+        flake.scale.setScalar(scale*(1-life)*.042);
+      });
     }
+    head.current.rotation.set(flying?.18*look:-.095,flying?-.42*look:-direction*.45*phrase(t,1.25,1.73,2.21,2.57),
+      flying?.12*Math.sin(t*3):.063*beat);
+    skirt.current.rotation.x=flying?.12+.05*Math.sin(5*t):.065*beat;
+    bag.current.rotation.z=-.1+(flying?.13*Math.sin(t*5):.16*Math.sin(phase-.65));
+    bag.current.position.y=.314+(flying?.016*Math.sin(5*t):.026*beat*beat);
     sides.forEach((d,i)=>{
-      legs.current[i].rotation.x=flying?.59+d*.21*Math.cos(t*5):d*beat*.89;
-      arms.current[i].rotation.z=flying?d*(d<0?Math.PI/2:1.1+.18*Math.cos(t*6)):d*.46;
-      arms.current[i].rotation.x=flying?-.09:-d*.62*beat;
+      legs.current[i].rotation.x=flying?.53-.35*look+d*.23*Math.cos(t*5):
+        d*.61*beat+.36*Math.max(0,-d*Math.cos(phase))**2;
+      arms.current[i].rotation.z=flying?d*(d<0?Math.PI/2-.83*release:
+        1.12+.18*Math.cos(t*6)+release*(.92+.4*Math.sin(14*t))):d*.42;
+      arms.current[i].rotation.x=flying?-.09:-d*.68*beat;
     });
-  });
-  return <group ref={root} scale={flying?.78:0} onClick={e=>{e.stopPropagation();toast('ELISA')}}>
+  },-1);
+  return <>
+    {!flying&&<>
+      <group ref={shadow}><Contact at={[0,0,0]} w={1.15} h={.62} strength={.68}/></group>
+      <group ref={powder}>{Array.from({length:9},(_,i)=><mesh key={i} scale={0} raycast={()=>null}>
+        <sphereGeometry args={[1,6,4]}/><meshBasicMaterial color="#f4fbff"/>
+      </mesh>)}</group>
+    </>}
+    <group ref={root} scale={flying?.78:0} onClick={e=>{e.stopPropagation();toast('ELISA')}}>
     {sides.map((d,i)=><group key={d}>
       <group position={[d*.115,.15,0]} ref={el=>{if(el)legs.current[i]=el}}>
         <Felt p={[0,-.168,0]} r={[.081,.212,.08]} c={cream}/>
@@ -278,6 +320,7 @@ export function Elisa({toast,flying=false}:{toast:Toast;flying?:boolean}){
       </group>
       <group position={[d*.191,.596,.042]} ref={el=>{if(el)arms.current[i]=el}}>
         <Felt p={[0,-.157,0]} r={[.077,.227,.077]} c={skin}/>
+        {d<0 && flying && <group name="hookGrip" position={[0,-.357,0]}/>}
         <Felt p={[0,-.357,0]} r={[.081,.09,.08]} c={skin}/>
       </group>
     </group>)}
@@ -285,12 +328,12 @@ export function Elisa({toast,flying=false}:{toast:Toast;flying?:boolean}){
     <mesh position={[0,.292,0]} castShadow>
       <cylinderGeometry args={[.195,.34,.37,48]}/><Fabric color={cream} finish="weave"/>
     </mesh>
-    <Tulle layer={0}/><Tulle layer={1}/>
+    <group ref={skirt}><Tulle layer={0}/><Tulle layer={1}/></group>
     <Felt p={[0,.577,.199]} r={[.031,.034,.014]} c={gold}/>
     <Cord c="#84805e" r={.009} points={[[-.173,.634,-.07],[-.159,.675,.058],[-.099,.603,.171],[.04,.509,.219],[.168,.418,.29],[.24,.35,.322]]}/>
-    <group position={[.208,.314,.316]} rotation={[0,.14,-.1]} scale={.95}><CatBag mint/></group>
-    <group position={[0,1,0]}><Face sun/></group>
-  </group>
+    <group ref={bag} position={[.208,.314,.316]} rotation={[0,.14,-.1]} scale={.95}><CatBag mint/></group>
+    <group ref={head} position={[0,1,0]}><Face sun/></group>
+  </group></>
 }
 
 export function Sisters({elisa,toast}:{elisa:boolean;toast:Toast}){

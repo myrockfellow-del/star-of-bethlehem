@@ -1,5 +1,5 @@
 import {Contact} from "./WinterLight";
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -19,10 +19,11 @@ interface CharactersProps {
  */
 function SkatingRinkSnowman({ onShowToast }: { onShowToast: (msg: string) => void }) {
   const orbitGroupRef = useRef<THREE.Group>(null);
+  const reduced=useMemo(()=>window.matchMedia("(prefers-reduced-motion: reduce)"),[]);
   const angleRef = useRef(1.23);
 
   useFrame((_, delta) => {
-    angleRef.current += Math.min(0.05, delta) * 0.42;
+    if(!reduced.matches) angleRef.current += Math.min(0.05, delta) * 0.42;
     const r = 2.08;
     const x = Math.cos(angleRef.current) * r;
     const z = 0.25 + Math.sin(angleRef.current) * r;
