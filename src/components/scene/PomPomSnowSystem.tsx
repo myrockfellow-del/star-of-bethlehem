@@ -37,12 +37,12 @@ const vertexShader = /* glsl */ `
     // Fade smoothly near top spawn and right as flakes touch card floor
     float fadeBottom = smoothstep(0.1, 0.85, pos.y);
     float fadeTop = 1.0 - smoothstep(8.2, 9.5, pos.y);
-    vAlpha = fadeBottom * fadeTop * 0.84;
+    vAlpha = fadeBottom * fadeTop * (position.z > 1.0 ? .31 : .73);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     // Refined delicate pom-pom snow scale (no giant foreground white blobs blocking the tree!)
-    gl_PointSize = clamp(aSize * uPixelRatio * (13.5 / max(2.2, -mvPosition.z)), 2.0, 22.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * (10.2 / max(2.2, -mvPosition.z)), 1.45, 18.0);
   }
 `;
 
@@ -163,11 +163,11 @@ export function PomPomSnowSystem({
         layer === 0
           ? 6.5 + Math.random() * 4.0
           : layer < 9
-            ? 5.5 + Math.random() * 3.5
+            ? 2.9 + Math.random() * 4.3
             : 4.0 + Math.random() * 2.5;
 
       phases[i] = Math.random() * Math.PI * 2;
-      speeds[i] = 0.38 + Math.random() * 0.44;
+      speeds[i] = 0.21 + Math.random() * (layer === 0 ? .71 : .39);
     }
 
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));

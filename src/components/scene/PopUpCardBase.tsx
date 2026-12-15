@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { WinterLight } from "./WinterLight";
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
@@ -289,8 +290,9 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
         <mesh position={[0, CARD_THICKNESS / 2 + 0.022, 0.05]} scale={[1.28, 1, 0.94]} receiveShadow>
           <cylinderGeometry args={[3.02, 3.16, 0.04, 56]} />
           <meshStandardMaterial
-            color={PALETTE.oatmealPaper}
-            roughness={0.94}
+            color="#e2efff"
+            bumpMap={velvetBump} bumpScale={.003}
+            roughness={0.89}
             metalness={0}
           />
         </mesh>
@@ -301,7 +303,7 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
           <mesh receiveShadow>
             <cylinderGeometry args={[2.72, 2.84, 0.048, 60]} />
             <meshStandardMaterial
-              color="#DDD4C7"
+              color="#deebfa"
               roughness={0.9}
               bumpMap={velvetBump}
               bumpScale={0.01}
@@ -320,7 +322,7 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
           <mesh position={[0, 0.027, 0]} receiveShadow>
             <cylinderGeometry args={[2.56, 2.58, 0.018, 60]} />
             <meshPhysicalMaterial
-              map={rinkColorMap}
+              map={rinkColorMap} color="#a6ccf6"
               roughness={0.22}
               roughnessMap={rinkRoughness}
               metalness={0.04}
@@ -413,7 +415,7 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
           <mesh position={[0, 0, CARD_THICKNESS / 2 + 0.008]} receiveShadow>
             <planeGeometry args={[CARD_WIDTH - 0.3, CARD_DEPTH - 0.3]} />
             <meshStandardMaterial
-              map={interiorBackdropMap}
+              map={interiorBackdropMap} emissiveMap={interiorBackdropMap} emissive="#b9d7ff" emissiveIntensity={.24}
               roughness={0.9}
               metalness={0.05}
               bumpMap={velvetBump}
@@ -427,7 +429,7 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
             position={[0, -CARD_DEPTH / 2 + 0.48, CARD_THICKNESS / 2 + 0.022]}
             receiveShadow
           >
-            <meshStandardMaterial color="#3B4A73" roughness={0.9} />
+            <meshStandardMaterial color="#546da0" roughness={0.9} />
           </mesh>
           <mesh
             geometry={midHillGeo}
@@ -471,7 +473,9 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
 
       {/* ===== POP-UP 3D STAGE CONTENTS ===== */}
       <group ref={popUpStageRef} position={[0, 0.03, 0]}>
-        <pointLight position={[0, 3.5, -1.75]} color="#ABDFFF" intensity={3.8} distance={5.6} />
+        <pointLight position={[0, 3.5, -1.75]} color="#83c6ff" intensity={6.2} distance={5.6} />
+        <pointLight position={[-2.5,1.15,1.19]} color="#ffd6ae" intensity={1.44} distance={2.28}/>
+        <WinterLight/>
         {children}
       </group>
     </group>

@@ -1,3 +1,4 @@
+import { Halo } from "./WinterLight";
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -12,6 +13,7 @@ export interface RockefellerPlushTreeProps {
   celebrateUntilRef: React.MutableRefObject<number>;
   shakeSignal: number;
   deliverySlot?: number;
+  deliveryStart?: number;
   position?: [number, number, number];
   scale?: number;
   children?: ReactNode;
@@ -188,8 +190,8 @@ const ROCKEFELLER_LIGHTS_VERTEX = /* glsl */ `
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPos;
 
-    float sizePx = aSize * (0.62 + 0.48 * lit + 0.16 * celebWave + 0.1 * sparklePop);
-    gl_PointSize = clamp(sizePx * uPixelRatio * (410.0 / max(1.0, -mvPos.z)), 4.0, 42.0);
+    float sizePx = aSize * (0.64 + 0.32 * lit + 0.09 * celebWave + 0.1 * sparklePop);
+    gl_PointSize = clamp(sizePx * uPixelRatio * (364.0 / max(1.0, -mvPos.z)), 2.2, 48.0);
   }
 `;
 
@@ -205,12 +207,12 @@ const ROCKEFELLER_LIGHTS_FRAGMENT = /* glsl */ `
     if (r > 1.0) discard;
 
     // Plump, juicy, deeply saturated colored glass bulb core + soft cozy glow halo
-    float core = exp(-r * r * 8.5);
-    float halo = exp(-r * r * 3.8) * 0.62;
-    float softEdge = pow(max(0.0, 1.0 - r), 1.9);
+    float core = 1.0 - smoothstep(.115,.27,r);
+    float halo = exp(-r*r*4.8)*.44;
+    float softEdge = 1.0-smoothstep(.62,1.0,r);
 
     // Rich jewel saturation with only a gentle warm specular center (ZERO white-out!)
-    vec3 jewelCol = mix(vColor * 1.24, mix(vColor, vec3(1.0, 0.98, 0.94), 0.24) * 1.5, core);
+    vec3 jewelCol = vColor * (1.05 + core*.9) + vec3(.38,.29,.19)*exp(-r*r*88.0);
 
     float alpha = clamp(core * 0.98 + halo * 0.52, 0.0, 1.0) * softEdge * min(1.0, vBrightness * 1.12);
     if (alpha < 0.015) discard;
@@ -229,7 +231,7 @@ const ROCKEFELLER_LIGHTS_FRAGMENT = /* glsl */ `
 export function RockefellerPlushTree({
   openProgressRef,
   celebrateUntilRef,
-  shakeSignal, deliverySlot,
+  shakeSignal, deliverySlot, deliveryStart,
   position = TREE_CENTER,
   scale = 1,
   children,
@@ -526,9 +528,11 @@ export function RockefellerPlushTree({
       const musicBoxRot = openP > 0.85 ? Math.sin(t * 0.28) * 0.16 : 0;
 
       const slot = deliverySlot === undefined ? null : TREE_ORNAMENT_SLOTS[deliverySlot];
-      const yaw = slot ? -Math.atan2(slot.position[0],slot.position[2]) : musicBoxRot;
+      // Hold the face forward for the entrance, then align the hanging loop before release.
+      const turn = deliveryStart === undefined ? 1 : THREE.MathUtils.smootherstep(performance.now()-deliveryStart,1200,2140);
+      const yaw = slot ? THREE.MathUtils.lerp(musicBoxRot,-Math.atan2(slot.position[0],slot.position[2]),turn) : musicBoxRot;
       treeGroupRef.current.rotation.y = THREE.MathUtils.damp(
-        treeGroupRef.current.rotation.y,yaw,slot?5:1.65,delta);
+        treeGroupRef.current.rotation.y,yaw,slot?16:1.65,delta);
 
       treeGroupRef.current.rotation.z = shakeZ;
       treeGroupRef.current.rotation.x = shakeX;
@@ -545,7 +549,7 @@ export function RockefellerPlushTree({
       isCelebrating ? 1.0 : 0.0,
       Math.min(1, dt * 4.0)
     );
-    lightsMaterial.uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
+    lightsMaterial.uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio()) * Math.max(.8,gl.domElement.clientHeight/720);
 
     if (starGroupRef.current) {
       const state = hop.current;
@@ -687,7 +691,7 @@ export function RockefellerPlushTree({
               <meshStandardMaterial
                 color={isPrimary ? '#FFFDF2' : '#FFF1BE'}
                 emissive={isPrimary ? '#FFF4CC' : PALETTE.bethlehemGold}
-                emissiveIntensity={isPrimary ? 2.15 : 1.55}
+                emissiveIntensity={isPrimary ? 1.92 : 1.28}
                 roughness={0.14}
                 metalness={0.35}
                 toneMapped={false}
@@ -702,7 +706,8 @@ export function RockefellerPlushTree({
           <meshStandardMaterial color="#181512" roughness={0.85} />
         </mesh>
 
-        <pointLight color="#FFF0B8" intensity={2.3} distance={8.5} />
+        <Halo at={[0,0,-.08]} size={3.1} tint="#ffb444" power={.35}/>
+        <pointLight color="#ffe0a0" intensity={2.05} distance={5.1} />
       </group>
 
       {/* 5. Soft Vertical-Gradient Golden Blessing Light Cone Beam */}

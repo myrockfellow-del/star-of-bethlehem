@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
+import { Halo } from "./WinterLight";
 import { MAILBOX_POSITION, PALETTE } from '../../constants/palette';
 import {
   getCandyCaneStripeTexture,
@@ -1056,12 +1057,13 @@ export function VintageStreetLamp({
         <meshPhysicalMaterial color="#EFE7DA" roughness={0.96} sheen={0.62} />
       </mesh>
 
+      {on && <Halo at={[0,1.42,.09]} size={1.42} tint="#ffab36" power={.43}/>}
       {on && (
         <pointLight
           position={[0, 1.42, 0]}
-          color="#FFCC66"
-          intensity={0.6}
-          distance={3.5}
+          color="#ffb543"
+          intensity={2.5}
+          distance={2.74}
         />
       )}
     </group>

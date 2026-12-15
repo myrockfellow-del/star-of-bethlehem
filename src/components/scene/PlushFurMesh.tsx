@@ -361,10 +361,10 @@ const NOISE_GLSL = /* glsl */ `
     float rimDiff = clamp(dot(N, rimDir) * 0.45 + 0.55, 0.0, 1.0);
 
     return
-      vec3(1.0, 0.96, 0.91) * (keyDiff * 0.56) +
-      vec3(1.0, 0.97, 0.93) * (frontDiff * 0.30) +
-      vec3(0.88, 0.92, 1.0) * (fillDiff * 0.20) +
-      vec3(1.0, 0.91, 0.79) * (rimDiff * 0.18);
+      vec3(1.0, 0.90, 0.79) * (keyDiff * keyDiff * 0.94) +
+      vec3(1.0, 0.97, 0.93) * (frontDiff * 0.22) +
+      vec3(0.64, 0.8, 1.0) * (fillDiff * 0.29) +
+      vec3(0.60, 0.82, 1.0) * (pow(rimDiff, 3.0) * 0.69);
   }
 `;
 

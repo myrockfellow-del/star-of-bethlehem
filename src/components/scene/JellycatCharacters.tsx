@@ -1,3 +1,4 @@
+import {Contact} from "./WinterLight";
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -18,7 +19,7 @@ interface CharactersProps {
  */
 function SkatingRinkSnowman({ onShowToast }: { onShowToast: (msg: string) => void }) {
   const orbitGroupRef = useRef<THREE.Group>(null);
-  const angleRef = useRef(0.5);
+  const angleRef = useRef(1.23);
 
   useFrame((_, delta) => {
     angleRef.current += Math.min(0.05, delta) * 0.42;
@@ -29,12 +30,13 @@ function SkatingRinkSnowman({ onShowToast }: { onShowToast: (msg: string) => voi
     if (orbitGroupRef.current) {
       orbitGroupRef.current.position.set(x, 0.08, z);
       // Face tangent direction of circular skating orbit
-      orbitGroupRef.current.rotation.y = -angleRef.current;
+      orbitGroupRef.current.rotation.y = Math.PI / 2 - angleRef.current - .13;
     }
   });
 
   return (
     <group ref={orbitGroupRef}>
+      <Contact at={[0,-.028,0]} w={1.35} h={1.05} strength={.64}/>
       <MinimalistBowtieSnowman
         position={[0, 0, 0]}
         scale={0.94}

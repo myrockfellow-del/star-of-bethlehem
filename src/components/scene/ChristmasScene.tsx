@@ -60,7 +60,9 @@ function StarrySkyDome() {
           void main() {
             float h = normalize(vWorldPos).y;
             float mixAmt = smoothstep(-0.35, 0.55, h);
-            vec3 col = mix(uBottomColor, uTopColor, mixAmt);
+            vec3 dir=normalize(vWorldPos);
+            vec3 col=mix(uBottomColor*.38,uTopColor,mixAmt);
+            col+=vec3(.018,.052,.115)*exp(-8.0*pow(abs(h+.21),2.0)-1.55*abs(dir.x));
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -87,7 +89,7 @@ function CameraRig({
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera, size } = useThree();
-  const fit = Math.max(1, 1.28 * size.height / size.width);
+  const fit = Math.max(1, Math.min(1.45,1.09 + .26 * size.width / size.height) * size.height / size.width);
   useEffect(() => { hasUnlockedRef.current = false }, [fit]);
   const hasUnlockedRef = useRef(false);
   const targetLook = useRef(new THREE.Vector3(0, 0.12, 0));
@@ -121,12 +123,12 @@ function CameraRig({
 
       targetCamPos.current.set(
         THREE.MathUtils.lerp(0, 0.12, ease),
-        THREE.MathUtils.lerp(0.15, 4.55, ease) + midArcY,
-        THREE.MathUtils.lerp(13.2, 11.1, ease) * fit + midArcZ
+        THREE.MathUtils.lerp(0.15, 4.73, ease) + midArcY,
+        THREE.MathUtils.lerp(13.2, 12.55, ease) * fit + midArcZ
       );
       targetLook.current.set(
         0,
-        THREE.MathUtils.lerp(0.12, 1.92, ease),
+        THREE.MathUtils.lerp(0.12, 1.86, ease),
         THREE.MathUtils.lerp(0.35, -0.15, ease)
       );
 
@@ -144,9 +146,9 @@ function CameraRig({
     // One-time gentle settle upon unlocking OrbitControls
     if (!hasUnlockedRef.current) {
       hasUnlockedRef.current = true;
-      camera.position.set(.12, 1.92 + 2.63*fit, 11.1*fit);
+      camera.position.set(.12, 1.86 + 2.81*fit, 12.55*fit);
       if (controlsRef.current) {
-        controlsRef.current.target.set(0, 1.92, -0.15);
+        controlsRef.current.target.set(0, 1.86, -0.15);
         controlsRef.current.update();
       }
     }
@@ -178,7 +180,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
   return (
     <div className="fixed inset-0 h-full w-full">
       <Canvas
-        shadows
+        shadows="soft"
         dpr={[1, 2]}
         camera={{ position: [0, 0.15, 11.3], fov: 40, near: 0.1, far: 120 }}
         gl={{
@@ -201,7 +203,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         />
 
         {/* Subtle Starlit-Warmth IBL so glossy safety eyes, satin bow tie, gold foil & ice rink gleam */}
-        <Environment resolution={128} environmentIntensity={0.45}>
+        <Environment resolution={128} environmentIntensity={0.64}>
           <Lightformer
             form="ring"
             intensity={2.2}
@@ -229,11 +231,11 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         </Environment>
 
         {/* Balanced Warm + Moonlit Lighting (prevents oatmeal paper overexposure) */}
-        <hemisphereLight args={['#B9D8FF', '#735344', 0.86]} />
+        <hemisphereLight args={['#c5dcff', '#9d8394', 1.26]} />
         <directionalLight
-          position={[5.5, 9.2, 6.8]}
-          intensity={1.65}
-          color="#FFF3DF"
+          position={[5.25, 7.6, 5.35]}
+          intensity={1.58}
+          color="#ffebc8"
           castShadow
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
@@ -243,13 +245,13 @@ export function ChristmasScene(props: ChristmasSceneProps) {
           shadow-camera-right={7}
           shadow-camera-top={7}
           shadow-camera-bottom={-7}
-          shadow-bias={-0.0004}
+          shadow-bias={-0.00025} shadow-normalBias={.025} shadow-radius={4}
         />
         {/* Soft cool fill from left/back */}
         <directionalLight
           position={[-6, 4.5, -4]}
-          intensity={0.93}
-          color="#9CCAFF"
+          intensity={1.48}
+          color="#82baff"
         />
 
         {/* Luxury Pop-Up Card & Complete 3D Village */}
@@ -259,6 +261,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             celebrateUntilRef={props.celebrateUntilRef}
             shakeSignal={props.shakeSignal}
             deliverySlot={props.activeFlight?.slotIndex}
+            deliveryStart={props.activeFlight?.startedAt}
           >
             <TreeWishOrnaments
               treeWishes={props.treeWishes}
@@ -303,11 +306,11 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         />
 
         {/* Selective Soft Bloom strictly for emissive Rockefeller bulbs, Bethlehem Star & light stream */}
-        <EffectComposer multisampling={4}>
+        <EffectComposer multisampling={2}>
           <Bloom
-            luminanceThreshold={1.08}
+            luminanceThreshold={1.18}
             mipmapBlur
-            intensity={0.72}
+            intensity={0.55}
             radius={0.62}
           />
         </EffectComposer>
