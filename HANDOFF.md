@@ -22,7 +22,7 @@ node server/tree.mjs
 1. 紅金封面的彩燈分區閃爍。原始圖檔保留舊稿，英文版由封面 shader 隱去中文副標。展開後維持橢圓雪地和紅金書口，檢查背光、飄雪與伯利恆之星。網站文案全英文，訪客可用自己的語言寫願望。
 2. Make a wish 或郵筒開啟 TO SANTA，只有 FROM 與 MY WISH 兩個內容欄位。卡片下方須勾選公開告知才可送出。舊瀏覽器的私人願望不自動移轉。
 3. 讓 A 送件，B 看見同一顆吊飾並點開原文。平時每 7 秒同步，寫卡、讀卡與掛飾動畫時暫停。伺服器只保留最新十張，第十一張沿用最舊位置。Shake the tree 只搖樹。驗證斷線、空白、連續送件和兩個視窗同時送出。
-4. [Sisters.tsx](https://github.com/myrockfellow-del/star-of-bethlehem/blob/art/wishing-tree/src/components/scene/Sisters.tsx) 使用原創即時 3D 節點。CHARIS 黑衣、直髮淺金髮尾、大耳機、坐姿滑手機，點選顯示名字。ELISA 深色長捲髮、白色雙層荷葉裙。私人照片不進版控。
+4. [Sisters.tsx](https://github.com/myrockfellow-del/star-of-bethlehem/blob/art/wishing-tree/src/components/scene/Sisters.tsx) 使用原創即時 3D 節點。CHARIS 黑衣、直劉海與單束金色挑染、紅繩 Hello Kitty 小包、大耳機、坐姿滑手機，點選顯示名字。ELISA 捲劉海與立體螺旋長捲髮、無袖白裙加雙層半透明薄紗、白鞋及 Gelatoni 斜背包。兩款小包依 Joshua 提供的照片建模。私人照片不進版控。
 5. 每次本人送出成功，ELISA 飛來提著對應掛飾。樹將目標轉向正面，她停一下，放手後飛走，祝福卡才開啟。另一段奔跑於同頁成功許願後解鎖，閒置 12–36 秒後隨機從左或右跑過，讀寫卡片或闔卡時取消。旁觀者只收到掛飾。減少動態模式略過這兩段表演。測試上下層及原本背向鏡頭的掛點。
 6. Joshua 設計三個彩蛋任務。請保留既有小互動，等題目與觸發條件定稿再接入。
 
