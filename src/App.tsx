@@ -319,9 +319,9 @@ export function App() {
           )}
 
           {/* Subtle drag/tap hint */}
-          <p className="hidden rounded-full bg-[#0A1128]/55 px-3.5 py-1 text-[11px] font-medium text-[#F3EDE2]/80 backdrop-blur-sm sm:block">
+          {!elisa && !activeFlight && <p className="hidden rounded-full bg-[#0A1128]/55 px-3.5 py-1 text-[11px] font-medium text-[#F3EDE2]/80 backdrop-blur-sm sm:block">
             Drag to turn · Tap an ornament to read a wish
-          </p>
+          </p>}
 
           {/* Bottom Action Pill Bar */}
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-[#E5C158]/40 bg-[#0A1128]/78 p-2 shadow-[0_16px_40px_rgba(5,9,24,0.65)] backdrop-blur-md">

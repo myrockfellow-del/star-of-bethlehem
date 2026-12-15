@@ -100,8 +100,8 @@ export function Elisa({toast,flying=false}:{toast:Toast;flying?:boolean}){
     const t=age.current+=dt;
     const u=Math.min(t/4.25,1), beat=Math.sin(t*15);
     if(!flying){
-      const x=direction*(2*u-1)*1.61;
-      root.current.position.set(x,.314+.075*Math.abs(beat),2.90-.068*x*x);
+      const x=direction*(2*u-1)*1.39;
+      root.current.position.set(x,.314+.075*Math.abs(beat),2.87-.049*x*x);
       root.current.rotation.y=direction*1.05+.3*x;
       root.current.rotation.z=-direction*.14;
       root.current.scale.setScalar(.71*Math.min(1,u*10,(1-u)*10));
