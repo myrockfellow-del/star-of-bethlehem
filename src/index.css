@@ -196,3 +196,38 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
 .village-menu .quest-note .stars{justify-content:center;margin-bottom:4px}
 .village-menu .quest-note div button{min-height:30px}
 @media(max-aspect-ratio:4/5){.village-menu .quest-note{margin-bottom:6vh}}
+
+.prelude{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at center,#233450,#081427);z-index:60;color:#ffedbb;font:italic 21px Georgia,serif}
+.prelude span{font:58px Georgia,serif;color:#ffd77d;text-shadow:0 0 32px #ffc65c}
+.touch-hint{display:none}
+.letter{scrollbar-width:thin}
+@media(max-width:760px),(pointer:coarse){
+  .village-head{padding-top:max(14px,env(safe-area-inset-top))}
+  .village-menu{bottom:max(16px,env(safe-area-inset-bottom))}
+  .village-menu .quest-start,.village-menu .quest-note>button{min-height:44px;min-width:44px}
+  .village-menu .touch-hint{display:block;order:-1;background:transparent;font:italic 14px Georgia,serif}
+  .letter{max-height:calc(100dvh - 18px);scroll-padding:20px}
+  .field input,.field textarea{scroll-margin-block:22px}
+  .village-menu nav{max-width:98vw}
+}
+@media(max-height:650px){
+  .village-menu .touch-hint{display:none}
+  .village-menu{bottom:5px;gap:4px}
+  .village-menu .quest-start{min-height:36px}
+  .letter .woodcut{width:108px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .village-menu{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
+ .village-menu nav{padding:2px}
+ .village-menu nav button,.village-menu .quest-start{font-size:13px;padding:0 9px}
+ .village-menu nav button:last-child span{display:none}
+ .masthead{font-size:16px}
+ .village-head{padding:7px}
+}
+.mobile-author{display:none}
+@media(max-aspect-ratio:3/4) and (min-height:620px){
+ .tree-author{display:none}
+ .mobile-author{display:flex;gap:5px;align-items:center;position:fixed;left:50%;top:12dvh;transform:translateX(-50%);z-index:29;max-width:88vw;white-space:nowrap;padding:0 16px;min-height:44px;border-radius:30px;border:1px solid #d1ac6f99;color:#fff1ce;background:#0a192fef;font:15px Georgia,serif}
+ .mobile-author bdi{font-style:italic;overflow:hidden;text-overflow:ellipsis}
+ .mobile-author span{color:#ffd179}
+}

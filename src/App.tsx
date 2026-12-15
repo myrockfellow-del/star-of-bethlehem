@@ -31,6 +31,7 @@ gsap.registerPlugin(ScrollTrigger);
 
 export function App() {
   const quests=useQuests();
+  const [ready,setReady]=useState(false);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
   const openProgressRef = useRef(0);
   const celebrateUntilRef = useRef(0);
@@ -75,6 +76,7 @@ export function App() {
     [wishes, selectedWishId]
   );
 
+  const spotlight=treeWishes.find(w=>w.id===highlightedWishId);
   const isModalOpen =
     wishComposerOpen || selectedWishId !== null || blessingState.open;
 
@@ -264,7 +266,7 @@ export function App() {
       {/* ===== 3D WEBGL POP-UP CARD CANVAS ===== */}
       <QuestTap.Provider value={quests.tap}>
       <Cues.Provider value={cast}>
-      <ChristmasScene encore={encore}
+      <ChristmasScene encore={encore} onReady={()=>setReady(true)}
         onOpenCard={scrollToOpenCard}
         elisa={elisa}
         openProgressRef={openProgressRef}
@@ -293,6 +295,7 @@ export function App() {
         aria-hidden="true"
       />
 
+      {!ready&&<div role="status" className="prelude"><span>✦</span>Lighting the tree…</div>}
       <header className="village-head">
         {isCardOpen?<BethlehemLogo/>:<span/>}
         <div>
@@ -302,6 +305,10 @@ export function App() {
           </button>
         </div>
       </header>
+      {isCardOpen&&!isModalOpen&&!activeFlight&&!quests.playing&&spotlight&&
+        <button className="mobile-author" onClick={()=>{soundFX.playChime(spotlight.slotIndex??0);setSelectedWishId(spotlight.id)}}>
+          <span aria-hidden>✦</span> A wish from <bdi>{spotlight.author}</bdi>
+        </button>}
       {!isCardOpen?<div className="cover-invite">
         <button className="seal" onClick={scrollToOpenCard}>Open the card <ArrowRight size={17}/></button>
         <span>{scrollPct>0?`Unfolding · ${scrollPct}%`:'Or scroll to unfold'}</span>
@@ -309,6 +316,7 @@ export function App() {
         {offline&&<p role="status">Tree offline. Reconnecting…</p>}
         {toast&&(!quests.playing||activeFlight)&&<p role="status">{toast}</p>}
         {!activeFlight&&!isModalOpen&&quests.panel}
+        {!activeFlight&&!quests.playing&&!toast&&<small className="touch-hint">Pinch to zoom · Drag to turn</small>}
         {!quests.playing&&<nav aria-label="Tree actions">
           <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setWishComposerOpen(true)}}>
             <Mail size={17}/>Make a wish

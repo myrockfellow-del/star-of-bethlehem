@@ -1,3 +1,4 @@
+import {saveBlessing} from "../../utils/blessingCard";
 import {useEffect,useState} from 'react';
 import {Copy,Check} from 'lucide-react';
 import type {BlessingVerse} from '../../constants/blessings';
@@ -22,6 +23,7 @@ export function BlessingModal({open,author,verse,onClose}:{
       <h2>Merry Christmas,<br/><bdi>{author}</bdi>!</h2>
       <blockquote>{verse.text}<cite>{verse.ref}</cite></blockquote>
       <button className="seal" onClick={onClose}>Back to the tree</button>
+      <button className="copy" style={{marginRight:20}} onClick={()=>{try{saveBlessing(author,verse)}catch{setStatus("Use Copy blessing instead.")}}}>Save card</button>
       <button className="copy" onClick={copy} aria-live="polite">{status==='Copied'?<Check size={15}/>:<Copy size={15}/>}{status||'Copy blessing'}</button>
     </div>
   </Letter>

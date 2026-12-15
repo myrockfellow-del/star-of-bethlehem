@@ -1,3 +1,4 @@
+import {useThree} from '@react-three/fiber';
 import { Pile, textile } from './Textiles';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -545,7 +546,8 @@ export function PlushFurMesh({
   receiveShadow = true,
 }: PlushFurMeshProps) {
   const instRef = useRef<THREE.InstancedMesh>(null);
-  const shellCount = preset.shells;
+  const compact=useThree(s=>s.size.width<761);
+  const shellCount=compact?Math.max(3,Math.ceil(preset.shells*.62)):preset.shells;
   const showPile = preset===FUR_PRESETS.creamSherpa || preset===FUR_PRESETS.santaWinePlush ||
     preset===FUR_PRESETS.reindeerShaggy || preset===FUR_PRESETS.snowmanVelour;
 
@@ -632,7 +634,7 @@ export function PlushFurMesh({
       />
       {showPile && <Pile surface={geometry} color={preset.baseColor}
         length={preset.furLength*1.3}
-        count={Math.min(11000,geometry.attributes.position.count*2)}/>}
+        count={Math.min(compact?4900:11000,geometry.attributes.position.count*2)}/>}
       {/* Pass 2: Soft alpha-blended misty wool halo shells */}
       <instancedMesh
         ref={instRef}

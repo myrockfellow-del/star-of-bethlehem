@@ -1,6 +1,6 @@
 import {Starlight} from './Starlight';
 import { Sisters } from './Sisters';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls, Stars } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
@@ -18,6 +18,7 @@ import { PomPomSnowSystem } from './PomPomSnowSystem';
 
 export interface ChristmasSceneProps {
   encore?: number;
+  onReady?:()=>void;
   onOpenCard?: () => void;
   elisa: boolean;
   openProgressRef: React.MutableRefObject<number>;
@@ -92,11 +93,14 @@ function CameraRig({
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera, size } = useThree();
-  const fit = Math.max(1, Math.min(1.45,1.09 + .26 * size.width / size.height) * size.height / size.width);
+  const aspect=size.width/size.height;
+  const fit=Math.max(1,Math.min(1.45,1+.26*aspect)/aspect);
   useEffect(() => { hasUnlockedRef.current = false }, [fit]);
   const hasUnlockedRef = useRef(false);
   const targetLook = useRef(new THREE.Vector3(0, 0.12, 0));
   const targetCamPos = useRef(new THREE.Vector3(0, 0.15, 11.4));
+
+  useEffect(()=>{if(!selectedWish)targetLook.current.set(0,1.86,-.15)},[selectedWish]);
 
   // Focus gently toward selected wish ornament when opening parchment reader
   useEffect(() => {
@@ -156,7 +160,7 @@ function CameraRig({
       }
     }
 
-    if (selectedWish && selectedWish.slotIndex !== null && controlsRef.current) {
+    if (controlsRef.current && controlsRef.current.target.distanceToSquared(targetLook.current)>.0001) {
       controlsRef.current.target.lerp(targetLook.current, Math.min(1, delta * 3.5));
       controlsRef.current.update();
     }
@@ -170,6 +174,7 @@ function CameraRig({
       dampingFactor={0.07}
       enablePan={false}
       minDistance={5.2}
+      zoomSpeed={.8}
       maxDistance={15*fit}
       minPolarAngle={Math.PI * 0.16}
       maxPolarAngle={Math.PI * 0.47}
@@ -179,12 +184,26 @@ function CameraRig({
   );
 }
 
+function FirstFrame({ready}:{ready?:()=>void}){
+  const sent=useRef(false);
+  useFrame(()=>{if(!sent.current){sent.current=true;ready?.()}});
+  return null;
+}
+
 export function ChristmasScene(props: ChristmasSceneProps) {
+  const [compact,setCompact]=useState(()=>matchMedia('(max-width: 760px), (pointer: coarse)').matches);
+  useEffect(()=>{
+    const q=matchMedia('(max-width: 760px), (pointer: coarse)');
+    const update=()=>setCompact(q.matches);
+    q.addEventListener('change',update);
+    return ()=>q.removeEventListener('change',update);
+  },[]);
   return (
     <div className="fixed inset-0 h-full w-full">
       <Canvas
         shadows="soft"
-        dpr={[1, 2]}
+        dpr={[1, compact?1.35:2]}
+        frameloop={props.isModalOpen?"demand":"always"}
         camera={{ position: [0, 0.15, 11.3], fov: 40, near: 0.1, far: 120 }}
         gl={{
           antialias: true,
@@ -198,7 +217,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         <Stars
           radius={26}
           depth={16}
-          count={900}
+          count={compact?480:900}
           factor={2.6}
           saturation={0.2}
           fade
@@ -240,8 +259,8 @@ export function ChristmasScene(props: ChristmasSceneProps) {
           intensity={1.58}
           color="#ffebc8"
           castShadow
-          shadow-mapSize-width={2048}
-          shadow-mapSize-height={2048}
+          shadow-mapSize-width={compact?1024:2048}
+          shadow-mapSize-height={compact?1024:2048}
           shadow-camera-near={1}
           shadow-camera-far={24}
           shadow-camera-left={-7}
@@ -259,6 +278,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
 
         {/* Luxury Pop-Up Card & Complete 3D Village */}
         <PopUpCardBase onOpenCard={props.onOpenCard} openProgressRef={props.openProgressRef}>
+          <FirstFrame ready={props.onReady}/>
           <RockefellerPlushTree
             openProgressRef={props.openProgressRef}
             celebrateUntilRef={props.celebrateUntilRef}
@@ -310,7 +330,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         />
 
         {/* Selective Soft Bloom strictly for emissive Rockefeller bulbs, Bethlehem Star & light stream */}
-        <EffectComposer multisampling={2}>
+        <EffectComposer multisampling={compact?0:2}>
           <Bloom
             luminanceThreshold={1.18}
             mipmapBlur
