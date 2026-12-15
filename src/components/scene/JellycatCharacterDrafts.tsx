@@ -1,3 +1,4 @@
+import {treeWalk} from './TreeWalk';
 import {useContext} from 'react';
 import {QuestTap} from '../ui/LittleQuests';
 import { useEffect, useMemo, useRef } from 'react';
@@ -294,7 +295,7 @@ export interface DraftCharacterProps {
   position?: [number, number, number];
   rotation?: [number, number, number];
   scale?: number;
-  stroll?: boolean;
+  stroll?: {current:number};
   waveSignal?: number;
   onShowToast?: (msg: string) => void;
   showSideGift?: boolean;
@@ -308,7 +309,7 @@ export function SphericalMochiSanta({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   scale = 1,
-  stroll=false,
+  stroll,
   waveSignal = 0,
   onShowToast,
 }: DraftCharacterProps) {
@@ -316,7 +317,7 @@ export function SphericalMochiSanta({
   const rightArmRef = useRef<THREE.Group>(null);
   const hatTipGroupRef = useRef<THREE.Group>(null);
   const path=useRef<THREE.Group>(null),boots=useRef<THREE.Group[]>([]);
-  const walkTime=useRef(0),lastFrame=useRef(0);
+
   const act=useAct('Santa');
   const lastSignalRef = useRef(waveSignal);
 
@@ -494,15 +495,12 @@ export function SphericalMochiSanta({
   useFrame(({clock})=>{
     const t=act.reduced.matches?0:clock.elapsedTime;
     const age=act.reduced.matches?8:Math.min(8,act.time());
+    let bob=0;
     if(path.current && stroll){
-      if(!act.reduced.matches && age>2.22) walkTime.current+=Math.min(clock.elapsedTime-lastFrame.current,.1);
-      lastFrame.current=clock.elapsedTime;
-      const cycle=act.reduced.matches?0:walkTime.current%13;
-      const route=phrase(cycle,2,5,7,10);
-      const walking=phrase(cycle,2,2.6,4.4,5)+phrase(cycle,7,7.6,9.4,10);
-      const stride=cycle*Math.PI*2;
-      path.current.position.set(-.18*route,.036*walking*Math.abs(Math.sin(stride)), -.86*route);
-      path.current.rotation.y=-2.45*phrase(cycle,1.4,2.4,4.5,5.8);
+      const {x,z,yaw,moving:walking,stride}=treeWalk(stroll.current,-1);
+      path.current.position.set(x-position[0],0,z-position[2]);
+      path.current.rotation.y=yaw-rotation[1];
+      bob=.036*walking*Math.abs(Math.sin(stride));
       boots.current.forEach((boot,i)=>{
         const side=i?1:-1;
         boot.position.z=.24+side*.078*walking*Math.sin(stride);
@@ -513,7 +511,7 @@ export function SphericalMochiSanta({
     const wave=phrase(age,.25,.55,1.51,1.92)*Math.sin((age-.37)*12);
     const bounce=phrase(age,.08,.33,.38,.7);
     if(rootRef.current){
-      rootRef.current.position.y=.058*bounce;
+      rootRef.current.position.y=bob+.058*bounce;
       rootRef.current.rotation.z=rotation[2]+.018*Math.sin(1.84*t)-.06*lift+.021*wave;
       rootRef.current.scale.y=scale*(1+.012*Math.sin(t*2)-.052*phrase(age,0,.09,.1,.27));
     }
@@ -732,7 +730,7 @@ export function ShaggyDangleReindeer({
   rotation = [0, 0, 0],
   scale = 1,
   onShowToast,
-  stroll=false,
+  stroll,
   showSideGift = true,
 }: DraftCharacterProps) {
   const antlersRef = useRef<THREE.Group>(null);
@@ -742,7 +740,7 @@ export function ShaggyDangleReindeer({
   const noseMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const quest=useContext(QuestTap);
   const path=useRef<THREE.Group>(null),puppet=useRef<THREE.Group>(null);
-  const walk=useRef(0),last=useRef(0);
+
   const act=useAct('Reindeer');
 
   const velourBump = useMemo(() => getVelourPlushBumpMap(), []);
@@ -874,19 +872,17 @@ export function ShaggyDangleReindeer({
         .044*Math.sin(1.77*t)+.17*alert);
     }
     const kick=Math.sin(t*2.2)*.034+.19*nod;
-    if(!still&&stroll&&age>1.95)walk.current+=Math.min(.10,clock.elapsedTime-last.current);
-    last.current=clock.elapsedTime;
-    const c=still?0:walk.current%14;
-    const stand=phrase(c,1.2,2.1,10.6,11.5);
-    const progress=phrase(c,2.3,5.6,7.2,10.5);
-    const moving=phrase(c,2.3,2.95,4.95,5.6)+phrase(c,7.2,7.85,9.85,10.5);
-    const step=Math.sin(c*6.5)*moving;
+    const route=treeWalk(stroll?.current??0,1);
+    const stand=route.stand;
+    const step=Math.sin(route.stride)*route.moving;
     const bend=1.42*stand;
-    if(path.current&&puppet.current){
-      // Travel in the seated character's local axes. Leave the present on the snow.
-      path.current.position.set(.13*progress,0,-1.28*progress);
+    if(stroll&&path.current&&puppet.current){
+      // Convert the world path into the seated group's axes, leaving the gift at home.
+      const dx=route.x-position[0], dz=route.z-position[2];
+      const cos=Math.cos(rotation[1]),sin=Math.sin(rotation[1]);
+      path.current.position.set((cos*dx-sin*dz)/scale,0,(sin*dx+cos*dz)/scale);
       puppet.current.position.y=.382*Math.sin(bend)+.036*Math.abs(step);
-      puppet.current.rotation.y=-2.62*phrase(c,1.9,2.75,5.35,6.65)+.39*stand;
+      puppet.current.rotation.y=route.yaw-rotation[1];
       puppet.current.rotation.z=.065*step;
     }
     if(leftLegRef.current)leftLegRef.current.rotation.x=bend+.41*step+kick*(1-.7*stand);

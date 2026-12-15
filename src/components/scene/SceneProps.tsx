@@ -1081,7 +1081,7 @@ export interface GiftBoxConfig {
 
 export const GIFT_BOXES: GiftBoxConfig[] = [
   {
-    position: [-1.05, 0.02, 2.38],
+    position: [-1.47, 0.02, 2.39],
     rotationY: 0.25,
     boxColor: '#D92B3D',
     sheenColor: '#FF9BA5',
@@ -1090,7 +1090,7 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     easterEgg: 'Warm wishes, fresh from the oven!',
   },
   {
-    position: [1.35, 0.02, 2.42],
+    position: [1.47, 0.02, 2.39],
     rotationY: -0.35,
     boxColor: '#25B3A6',
     sheenColor: '#9FF2E9',
@@ -1099,7 +1099,7 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     easterEgg: 'Tap a cloud for extra snow.',
   },
   {
-    position: [-2.42, 0.02, 0.55],
+    position: [-2.97, 0.02, 0.55],
     rotationY: 0.65,
     boxColor: '#F2AE1C',
     sheenColor: '#FFE8A3',
@@ -1298,8 +1298,8 @@ export function SceneProps({
   const lampPositions: [number, number, number][] = [
     [-3.35, 0.02, 2.35],
     [3.35, 0.02, 2.35],
-    [-2.45, 0.02, -1.25],
-    [2.45, 0.02, -1.25],
+    [-2.76, 0.02, -1.25],
+    [2.76, 0.02, -1.25],
   ];
 
   return (

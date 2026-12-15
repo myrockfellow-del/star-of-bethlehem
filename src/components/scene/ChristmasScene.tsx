@@ -275,7 +275,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
           </RockefellerPlushTree>
 
           <Sisters elisa={props.elisa} toast={props.onShowToast} />
-          <JellycatCharacters
+          <JellycatCharacters open={props.isCardOpen} paused={props.isModalOpen || !!props.activeFlight}
             santaWaveSignal={props.santaWaveSignal}
             onShowToast={props.onShowToast}
           />

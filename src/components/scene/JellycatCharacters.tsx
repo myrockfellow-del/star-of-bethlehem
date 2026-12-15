@@ -1,3 +1,4 @@
+import {treeWalk} from './TreeWalk';
 import {Contact} from "./WinterLight";
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -9,26 +10,19 @@ import {
 } from './JellycatCharacterDrafts';
 
 interface CharactersProps {
+  open:boolean;
+  paused:boolean;
   santaWaveSignal: number;
   onShowToast: (msg: string) => void;
 }
 
-/**
- * Skates our finalized Minimalist Bowtie Snowman smoothly around The Rink
- * along the visible front arc while keeping its roly-poly waddle & click-spin!
- */
-function SkatingRinkSnowman({ onShowToast }: { onShowToast: (msg: string) => void }) {
-  const orbitGroupRef = useRef<THREE.Group>(null);
-  const reduced=useMemo(()=>window.matchMedia("(prefers-reduced-motion: reduce)"),[]);
-  const angleRef = useRef(.51);
-
-  useFrame((_, delta) => {
-    if(!reduced.matches) angleRef.current+=Math.min(.1,delta)*.81;
-    const swing=Math.sin(angleRef.current);
-    if(orbitGroupRef.current){
-      orbitGroupRef.current.position.set(.85*swing,.08,2.09-.31*swing*swing);
-      orbitGroupRef.current.rotation.y=.49*Math.cos(angleRef.current);
-    }
+function SkatingRinkSnowman({onShowToast,lap}:{onShowToast:(msg:string)=>void;lap:{current:number}}){
+  const orbitGroupRef=useRef<THREE.Group>(null);
+  useFrame(()=>{
+    if(!orbitGroupRef.current)return;
+    const {x,z,yaw}=treeWalk(lap.current,0);
+    orbitGroupRef.current.position.set(x,.08,z);
+    orbitGroupRef.current.rotation.y=yaw;
   });
 
   return (
@@ -44,13 +38,19 @@ function SkatingRinkSnowman({ onShowToast }: { onShowToast: (msg: string) => voi
 }
 
 export function JellycatCharacters({
-  santaWaveSignal,
+  open,paused,santaWaveSignal,
   onShowToast,
 }: CharactersProps) {
+  const lap=useRef(0);
+  const reduced=useMemo(()=>window.matchMedia('(prefers-reduced-motion: reduce)'),[]);
+  useFrame((_,dt)=>{
+    if(!open||reduced.matches)lap.current=0;
+    else if(!paused)lap.current+=Math.min(.12,dt);
+  },-1);
   return (
     <group>
       {/* 1. 圓球麻糬 Santa — guards the North Pole red mailbox */}
-      <SphericalMochiSanta stroll
+      <SphericalMochiSanta stroll={lap}
         position={[-1.92, 0.02, 2.25]}
         rotation={[0, 0.32, 0]}
         scale={0.94}
@@ -59,7 +59,7 @@ export function JellycatCharacters({
       />
 
       {/* 2. 蓬亂長毛黑蹄麋鹿 — sits casually beside the Rockefeller tree with gift box */}
-      <ShaggyDangleReindeer stroll
+      <ShaggyDangleReindeer stroll={lap}
         position={[2.28, 0.02, 1.48]}
         rotation={[0, -0.52, 0]}
         scale={0.94}
@@ -68,7 +68,7 @@ export function JellycatCharacters({
       />
 
       {/* 3. 極簡黑領結樹枝手胖雪人 — glides smoothly around The Rink */}
-      <SkatingRinkSnowman onShowToast={onShowToast} />
+      <SkatingRinkSnowman lap={lap} onShowToast={onShowToast} />
     </group>
   );
 }
