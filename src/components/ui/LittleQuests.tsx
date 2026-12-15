@@ -34,5 +34,5 @@ export function useQuests(){
   </section>:<button className="quest-start" onClick={()=>setPlaying(true)}>
     <Star size={14} fill="currentColor"/>Little quests · {found.length}/3
   </button>;
-  return {playing,tap,panel};
+  return {playing,tap,panel,complete:!next};
 }

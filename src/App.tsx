@@ -1,3 +1,4 @@
+import {Cues} from './components/scene/Performance';
 import {QuestTap,useQuests} from './components/ui/LittleQuests';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
@@ -163,9 +164,35 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [isCardOpen, isModalOpen, activeFlight, treeWishes, highlightedWishId,quests.playing]);
 
+  const [encore,setEncore]=useState(0);
+  const allFound=quests.complete;
+  useEffect(()=>{
+    if(!allFound)return;
+    const now=performance.now();
+    setEncore(now);
+    celebrateUntilRef.current=now+4300;
+    soundFX.finale();
+  },[allFound]);
+  useEffect(()=>{
+    const unlock=()=>soundFX.unlock();
+    const visible=()=>soundFX.sync();
+    window.addEventListener('pointerdown',unlock);
+    window.addEventListener('keydown',unlock);
+    document.addEventListener('visibilitychange',visible);
+    return ()=>{
+      soundFX.setOpen(false);
+      window.removeEventListener('pointerdown',unlock);
+      window.removeEventListener('keydown',unlock);
+      document.removeEventListener('visibilitychange',visible);
+    };
+  },[]);
+  useEffect(()=>{soundFX.setOpen(isCardOpen)},[isCardOpen]);
+  const cast=useMemo(()=>encore?{Santa:encore,Reindeer:encore,Charis:encore,Snowman:encore}:{},[encore]);
+
   const scrollToOpenCard = () => {
     const el = scrollTrackRef.current;
     if (!el) return;
+    soundFX.playPage();
     soundFX.playChime(2);
     window.scrollTo({
       top: el.scrollHeight - window.innerHeight,
@@ -174,6 +201,7 @@ export function App() {
   };
 
   const scrollToCloseCard = () => {
+    soundFX.playPage();
     soundFX.playChime(0);
     setSelectedWishId(null);
     window.scrollTo({
@@ -186,7 +214,7 @@ export function App() {
     const next = !soundEnabled;
     setSoundEnabled(next);
     soundFX.enabled = next;
-    if (next) soundFX.playChime(3);
+    if (next) {soundFX.unlock();soundFX.playChime(3)}
   };
 
   const handleCreateWish = async (input: CreateWishInput) => {
@@ -235,7 +263,8 @@ export function App() {
     <div className="relative min-h-screen w-full">
       {/* ===== 3D WEBGL POP-UP CARD CANVAS ===== */}
       <QuestTap.Provider value={quests.tap}>
-      <ChristmasScene
+      <Cues.Provider value={cast}>
+      <ChristmasScene encore={encore}
         onOpenCard={scrollToOpenCard}
         elisa={elisa}
         openProgressRef={openProgressRef}
@@ -254,6 +283,7 @@ export function App() {
         onFlightComplete={handleFlightComplete}
         onShowToast={showToast}
       />
+      </Cues.Provider>
       </QuestTap.Provider>
 
       {/* ===== GSAP SCROLLTRACK (pointer-events-none so 3D clicks & OrbitControls always work!) ===== */}
@@ -297,6 +327,7 @@ export function App() {
         onClose={() => {setWishComposerOpen(false); setSelectedWishId(null)}}
         onSubmit={handleCreateWish}
         step={dir => {
+          soundFX.playPage();
           const index = wishes.findIndex(w => w.id === selectedWishId);
           setSelectedWishId(wishes[(index+dir+wishes.length)%wishes.length].id);
         }}/>}

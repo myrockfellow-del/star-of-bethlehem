@@ -1,3 +1,4 @@
+import {Starlight} from './Starlight';
 import { Sisters } from './Sisters';
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -16,6 +17,7 @@ import { WishFlightStream } from './WishFlightStream';
 import { PomPomSnowSystem } from './PomPomSnowSystem';
 
 export interface ChristmasSceneProps {
+  encore?: number;
   onOpenCard?: () => void;
   elisa: boolean;
   openProgressRef: React.MutableRefObject<number>;
@@ -287,6 +289,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             onShowToast={props.onShowToast}
           />
 
+          <Starlight flight={props.activeFlight} encore={props.encore??0}/>
           <WishFlightStream
             activeFlight={props.activeFlight}
             onFlightComplete={props.onFlightComplete}
