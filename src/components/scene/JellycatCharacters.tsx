@@ -15,23 +15,19 @@ interface CharactersProps {
 
 /**
  * Skates our finalized Minimalist Bowtie Snowman smoothly around The Rink
- * along a circular frozen-ice orbit while keeping its roly-poly waddle & click-spin!
+ * along the visible front arc while keeping its roly-poly waddle & click-spin!
  */
 function SkatingRinkSnowman({ onShowToast }: { onShowToast: (msg: string) => void }) {
   const orbitGroupRef = useRef<THREE.Group>(null);
   const reduced=useMemo(()=>window.matchMedia("(prefers-reduced-motion: reduce)"),[]);
-  const angleRef = useRef(1.23);
+  const angleRef = useRef(.51);
 
   useFrame((_, delta) => {
-    if(!reduced.matches) angleRef.current += Math.min(0.05, delta) * 0.42;
-    const r = 2.08;
-    const x = Math.cos(angleRef.current) * r;
-    const z = 0.25 + Math.sin(angleRef.current) * r;
-
-    if (orbitGroupRef.current) {
-      orbitGroupRef.current.position.set(x, 0.08, z);
-      // Face tangent direction of circular skating orbit
-      orbitGroupRef.current.rotation.y = Math.PI / 2 - angleRef.current - .13;
+    if(!reduced.matches) angleRef.current+=Math.min(.1,delta)*.81;
+    const swing=Math.sin(angleRef.current);
+    if(orbitGroupRef.current){
+      orbitGroupRef.current.position.set(.85*swing,.08,2.09-.31*swing*swing);
+      orbitGroupRef.current.rotation.y=.49*Math.cos(angleRef.current);
     }
   });
 
@@ -54,7 +50,7 @@ export function JellycatCharacters({
   return (
     <group>
       {/* 1. 圓球麻糬 Santa — guards the North Pole red mailbox */}
-      <SphericalMochiSanta
+      <SphericalMochiSanta stroll
         position={[-1.92, 0.02, 2.25]}
         rotation={[0, 0.32, 0]}
         scale={0.94}
@@ -63,7 +59,7 @@ export function JellycatCharacters({
       />
 
       {/* 2. 蓬亂長毛黑蹄麋鹿 — sits casually beside the Rockefeller tree with gift box */}
-      <ShaggyDangleReindeer
+      <ShaggyDangleReindeer stroll
         position={[2.28, 0.02, 1.48]}
         rotation={[0, -0.52, 0]}
         scale={0.94}

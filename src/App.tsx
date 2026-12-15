@@ -1,3 +1,4 @@
+import {QuestTap,useQuests} from './components/ui/LittleQuests';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -28,6 +29,7 @@ import { soundFX } from './utils/soundEffects';
 gsap.registerPlugin(ScrollTrigger);
 
 export function App() {
+  const quests=useQuests();
   const scrollTrackRef = useRef<HTMLDivElement>(null);
   const openProgressRef = useRef(0);
   const celebrateUntilRef = useRef(0);
@@ -141,7 +143,7 @@ export function App() {
 
   // Music-box 3.5-second automatic ornament highlight & bubble carousel
   useEffect(() => {
-    if (!isCardOpen || isModalOpen || activeFlight || treeWishes.length === 0) {
+    if (quests.playing || !isCardOpen || isModalOpen || activeFlight || treeWishes.length === 0) {
       return;
     }
 
@@ -159,7 +161,7 @@ export function App() {
     }, 3500);
 
     return () => window.clearInterval(timer);
-  }, [isCardOpen, isModalOpen, activeFlight, treeWishes, highlightedWishId]);
+  }, [isCardOpen, isModalOpen, activeFlight, treeWishes, highlightedWishId,quests.playing]);
 
   const scrollToOpenCard = () => {
     const el = scrollTrackRef.current;
@@ -232,13 +234,14 @@ export function App() {
   return (
     <div className="relative min-h-screen w-full">
       {/* ===== 3D WEBGL POP-UP CARD CANVAS ===== */}
+      <QuestTap.Provider value={quests.tap}>
       <ChristmasScene
         onOpenCard={scrollToOpenCard}
         elisa={elisa}
         openProgressRef={openProgressRef}
         isCardOpen={isCardOpen}
         treeWishes={treeWishes}
-        highlightedWishId={highlightedWishId}
+        highlightedWishId={quests.playing?null:highlightedWishId}
         selectedWish={selectedWish}
         activeFlight={activeFlight}
         isModalOpen={isModalOpen}
@@ -251,6 +254,7 @@ export function App() {
         onFlightComplete={handleFlightComplete}
         onShowToast={showToast}
       />
+      </QuestTap.Provider>
 
       {/* ===== GSAP SCROLLTRACK (pointer-events-none so 3D clicks & OrbitControls always work!) ===== */}
       <div
@@ -273,9 +277,9 @@ export function App() {
         <span>{scrollPct>0?`Unfolding · ${scrollPct}%`:'Or scroll to unfold'}</span>
       </div>:<div className="village-menu">
         {offline&&<p role="status">Tree offline. Reconnecting…</p>}
-        {toast&&<p role="status">{toast}</p>}
-        {!activeFlight&&!elisa&&!toast&&!offline&&<small>{wishes.length?'Tap an ornament to read a wish':'Hang the first wish on the tree'}</small>}
-        <nav aria-label="Tree actions">
+        {toast&&(!quests.playing||activeFlight)&&<p role="status">{toast}</p>}
+        {!activeFlight&&!isModalOpen&&quests.panel}
+        {!quests.playing&&<nav aria-label="Tree actions">
           <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setWishComposerOpen(true)}}>
             <Mail size={17}/>Make a wish
           </button>
@@ -285,7 +289,7 @@ export function App() {
           <button aria-label="Shake the tree" disabled={!!activeFlight} onClick={handleShakeTree}>
             <Sparkles size={16}/><span>Shake the tree</span>
           </button>
-        </nav>
+        </nav>}
       </div>}
 
       {/* ===== 2D MODALS ===== */}

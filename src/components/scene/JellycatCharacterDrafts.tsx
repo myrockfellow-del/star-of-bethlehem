@@ -1,4 +1,7 @@
+import {useContext} from 'react';
+import {QuestTap} from '../ui/LittleQuests';
 import { useEffect, useMemo, useRef } from 'react';
+import {Contact} from './WinterLight';
 import {ease,phrase,useAct} from './Performance';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -291,6 +294,7 @@ export interface DraftCharacterProps {
   position?: [number, number, number];
   rotation?: [number, number, number];
   scale?: number;
+  stroll?: boolean;
   waveSignal?: number;
   onShowToast?: (msg: string) => void;
   showSideGift?: boolean;
@@ -304,12 +308,15 @@ export function SphericalMochiSanta({
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   scale = 1,
+  stroll=false,
   waveSignal = 0,
   onShowToast,
 }: DraftCharacterProps) {
   const rootRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
   const hatTipGroupRef = useRef<THREE.Group>(null);
+  const path=useRef<THREE.Group>(null),boots=useRef<THREE.Group[]>([]);
+  const walkTime=useRef(0),lastFrame=useRef(0);
   const act=useAct('Santa');
   const lastSignalRef = useRef(waveSignal);
 
@@ -487,11 +494,26 @@ export function SphericalMochiSanta({
   useFrame(({clock})=>{
     const t=act.reduced.matches?0:clock.elapsedTime;
     const age=act.reduced.matches?8:Math.min(8,act.time());
+    if(path.current && stroll){
+      if(!act.reduced.matches && age>2.22) walkTime.current+=Math.min(clock.elapsedTime-lastFrame.current,.1);
+      lastFrame.current=clock.elapsedTime;
+      const cycle=act.reduced.matches?0:walkTime.current%13;
+      const route=phrase(cycle,2,5,7,10);
+      const walking=phrase(cycle,2,2.6,4.4,5)+phrase(cycle,7,7.6,9.4,10);
+      const stride=cycle*Math.PI*2;
+      path.current.position.set(-.18*route,.036*walking*Math.abs(Math.sin(stride)), -.86*route);
+      path.current.rotation.y=-2.45*phrase(cycle,1.4,2.4,4.5,5.8);
+      boots.current.forEach((boot,i)=>{
+        const side=i?1:-1;
+        boot.position.z=.24+side*.078*walking*Math.sin(stride);
+        boot.position.y=.105+.071*walking*Math.max(0,side*Math.cos(stride));
+      });
+    }
     const lift=phrase(age,0,.37,1.66,2.22);
     const wave=phrase(age,.25,.55,1.51,1.92)*Math.sin((age-.37)*12);
     const bounce=phrase(age,.08,.33,.38,.7);
     if(rootRef.current){
-      rootRef.current.position.y=position[1]+.058*bounce;
+      rootRef.current.position.y=.058*bounce;
       rootRef.current.rotation.z=rotation[2]+.018*Math.sin(1.84*t)-.06*lift+.021*wave;
       rootRef.current.scale.y=scale*(1+.012*Math.sin(t*2)-.052*phrase(age,0,.09,.1,.27));
     }
@@ -500,13 +522,16 @@ export function SphericalMochiSanta({
   });
 
   return (
+    <group position={position}>
+      <group ref={path}>
+      {stroll&&<Contact at={[0,.031,0]} w={1.62} h={1.12} strength={.78}/>}
     <group
       ref={rootRef}
-      position={position}
       rotation={rotation}
       scale={scale}
       onClick={(e) => {
         e.stopPropagation();
+        if(e.delta>5)return;
         act.trigger();
         soundFX.playHappyJingle();
         onShowToast?.('Santa waves hello!');
@@ -649,6 +674,7 @@ export function SphericalMochiSanta({
       {[-1, 1].map((side) => (
         <group
           key={side}
+          ref={el=>{if(el) boots.current[side<0?0:1]=el}}
           position={[side * 0.165, 0.105, 0.24]}
           rotation={[0.14, side * 0.26, 0]}
         >
@@ -692,6 +718,7 @@ export function SphericalMochiSanta({
           position={[0.49, 0.715, 0.025]}
         />
       </group>
+    </group></group>
     </group>
   );
 }
@@ -705,6 +732,7 @@ export function ShaggyDangleReindeer({
   rotation = [0, 0, 0],
   scale = 1,
   onShowToast,
+  stroll=false,
   showSideGift = true,
 }: DraftCharacterProps) {
   const antlersRef = useRef<THREE.Group>(null);
@@ -712,6 +740,9 @@ export function ShaggyDangleReindeer({
   const rightLegRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
   const noseMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const quest=useContext(QuestTap);
+  const path=useRef<THREE.Group>(null),puppet=useRef<THREE.Group>(null);
+  const walk=useRef(0),last=useRef(0);
   const act=useAct('Reindeer');
 
   const velourBump = useMemo(() => getVelourPlushBumpMap(), []);
@@ -843,8 +874,23 @@ export function ShaggyDangleReindeer({
         .044*Math.sin(1.77*t)+.17*alert);
     }
     const kick=Math.sin(t*2.2)*.034+.19*nod;
-    if(leftLegRef.current)leftLegRef.current.rotation.x=kick;
-    if(rightLegRef.current)rightLegRef.current.rotation.x=-kick;
+    if(!still&&stroll&&age>1.95)walk.current+=Math.min(.10,clock.elapsedTime-last.current);
+    last.current=clock.elapsedTime;
+    const c=still?0:walk.current%14;
+    const stand=phrase(c,1.2,2.1,10.6,11.5);
+    const progress=phrase(c,2.3,5.6,7.2,10.5);
+    const moving=phrase(c,2.3,2.95,4.95,5.6)+phrase(c,7.2,7.85,9.85,10.5);
+    const step=Math.sin(c*6.5)*moving;
+    const bend=1.42*stand;
+    if(path.current&&puppet.current){
+      // Travel in the seated character's local axes. Leave the present on the snow.
+      path.current.position.set(.13*progress,0,-1.28*progress);
+      puppet.current.position.y=.382*Math.sin(bend)+.036*Math.abs(step);
+      puppet.current.rotation.y=-2.62*phrase(c,1.9,2.75,5.35,6.65)+.39*stand;
+      puppet.current.rotation.z=.065*step;
+    }
+    if(leftLegRef.current)leftLegRef.current.rotation.x=bend+.41*step+kick*(1-.7*stand);
+    if(rightLegRef.current)rightLegRef.current.rotation.x=bend-.41*step-kick*(1-.7*stand);
     if(noseMatRef.current){
       noseMatRef.current.emissiveIntensity=.42+.13*Math.sin(2.8*t)+
         1.85*phrase(age,0,.2,1.45,2.16)+.52*phrase(age,.73,.86,.94,1.23);
@@ -864,7 +910,9 @@ export function ShaggyDangleReindeer({
       scale={scale}
       onClick={(e) => {
         e.stopPropagation();
+        if(e.delta>5)return;
         handleClick();
+        quest('reindeer');
       }}
       onPointerOver={() => {
         document.body.style.cursor = 'pointer';
@@ -873,6 +921,9 @@ export function ShaggyDangleReindeer({
         document.body.style.cursor = 'auto';
       }}
     >
+      <group ref={path}>
+      {stroll&&<Contact at={[0,.03,0]} w={1.52} h={1.2} strength={.8}/>}
+      <group ref={puppet}>
       {/* 1. Tousled 18-Shell Shaggy Torso & Bobtail */}
       <PlushFurMesh geometry={torsoGeo} preset={FUR_PRESETS.reindeerShaggy} />
       <PlushFurMesh
@@ -988,6 +1039,7 @@ export function ShaggyDangleReindeer({
         );
       })}
 
+      </group></group>
       {/* Optional mini felt gift box placed cleanly beside right hoof */}
       {showSideGift && (
         <group position={[0.47, 0.095, 0.14]} rotation={[0, -0.35, 0]}>
@@ -1053,6 +1105,7 @@ export function MinimalistBowtieSnowman({
   onShowToast,
 }: DraftCharacterProps) {
   const bodyRef = useRef<THREE.Group>(null);
+  const quest=useContext(QuestTap);
   const act=useAct('Snowman');
 
   const corduroyBump = useMemo(() => getDeepCorduroyBumpMap(), []);
@@ -1169,7 +1222,9 @@ export function MinimalistBowtieSnowman({
       scale={scale}
       onClick={(e) => {
         e.stopPropagation();
+        if(e.delta>5)return;
         act.trigger();
+        quest('snowman');
         soundFX.playHappyJingle();
         onShowToast?.('Ten out of ten for that spin!');
       }}

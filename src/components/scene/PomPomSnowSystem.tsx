@@ -9,7 +9,9 @@ interface PomPomSnowSystemProps {
   onShowToast: (msg: string) => void;
 }
 
-const SNOW_COUNT = 540;
+const FINE = 2400;
+const LARGE = 670;
+const SNOW_COUNT = FINE + LARGE + 100; // last 100 are dedicated cloud flurries
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -19,45 +21,59 @@ const vertexShader = /* glsl */ `
   uniform float uPixelRatio;
   uniform vec3 uBurstCenter;
   uniform float uBurstStrength;
+  attribute float aKind;
   varying float vAlpha;
+  varying float vKind;
+  varying float vSpin;
 
   void main() {
     vec3 pos = position;
-
-    float distToBurst = length(pos.xz - uBurstCenter.xz);
-    float localBoost = 1.0 + uBurstStrength * (1.0 - smoothstep(0.0, 3.6, distToBurst)) * 1.5;
-
-    float fallHeight = 9.5;
-    pos.y = mod(pos.y - uTime * aSpeed * localBoost, fallHeight);
-
-    // Gentle sinusoidal winter breeze sway
-    pos.x += sin(uTime * 0.72 + aPhase + pos.y * 0.42) * 0.34;
-    pos.z += cos(uTime * 0.6 + aPhase * 1.3 + pos.y * 0.36) * 0.26;
-
-    // Fade smoothly near top spawn and right as flakes touch card floor
-    float fadeBottom = smoothstep(0.1, 0.85, pos.y);
-    float fadeTop = 1.0 - smoothstep(8.2, 9.5, pos.y);
-    vAlpha = fadeBottom * fadeTop * (position.z > 1.0 ? .31 : .73);
-
-    vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-    gl_Position = projectionMatrix * mvPosition;
-    // Refined delicate pom-pom snow scale (no giant foreground white blobs blocking the tree!)
-    gl_PointSize = clamp(aSize * uPixelRatio * (10.2 / max(2.2, -mvPosition.z)), 1.45, 18.0);
+    float large = step(.5, aKind);
+    float outside = 1.0 - step(-3.1, position.z);
+    float height = mix(10., 29., outside);
+    float h = mod(pos.y - uTime*aSpeed, height);
+    pos.y = h - outside*15.;
+    float wind = sin(uTime*.75+aPhase+h*.28);
+    pos.x += (.18+.33*large)*wind + .28*sin(uTime*.38+h*.24);
+    pos.z += .14*cos(uTime*.66+aPhase*1.3);
+    float fade = smoothstep(.1,.76,h)*(1.-smoothstep(height-1.4,height,h));
+    vAlpha = fade*mix(.76,.60,large)*(.86+.14*sin(uTime*1.7+aPhase));
+    // Additional flakes start at the tapped cloud. The continuous snowfall never resets.
+    if (aKind > 1.5) {
+      float age = (1.6-uBurstStrength)/.45;
+      pos = uBurstCenter + vec3(position.x*(.42+age*.38)+.15*wind,
+        -.13-age*aSpeed,position.z*.27);
+      vAlpha = smoothstep(0.,.16,age)*smoothstep(.2,1.2,pos.y)*smoothstep(0.,.44,uBurstStrength)*.9;
+    }
+    vKind = large;
+    vSpin = aPhase + uTime*(.33+.17*sin(aPhase));
+    vec4 eye = modelViewMatrix*vec4(pos,1.);
+    gl_Position = projectionMatrix*eye;
+    gl_PointSize = aSize*uPixelRatio*clamp(16./max(1.,-eye.z),.62,1.34);
   }
 `;
 
 const fragmentShader = /* glsl */ `
   varying float vAlpha;
-
-  void main() {
-    vec2 uv = gl_PointCoord - vec2(0.5);
-    float d = length(uv);
-    if (d > 0.5) discard;
-
-    // Soft-edged cream-white felt pom-pom snowflakes
-    float softEdge = 1.0 - smoothstep(0.12, 0.5, d);
-    vec3 creamColor = vec3(0.99, 0.975, 0.945);
-    gl_FragColor = vec4(creamColor, softEdge * vAlpha);
+  varying float vKind;
+  varying float vSpin;
+  void main(){
+    vec2 p = gl_PointCoord*2.-1.;
+    float r = length(p);
+    if(r>1. || vAlpha<.005) discard;
+    float ink;
+    if(vKind>.5){
+      // Large soft clusters of snow with a luminous core.
+      ink = .74*(1.-smoothstep(.12,.96,r))+.26*(1.-smoothstep(.02,.42,r));
+    }else{
+      // Fold the angle into one of six branches of a tiny ice crystal.
+      float a = abs(mod(atan(p.y,p.x)+vSpin+.523599,1.047198)-.523599);
+      vec2 q = r*vec2(cos(a),sin(a));
+      float branch = 1.-smoothstep(.045,.20,q.y);
+      float twig = (1.-smoothstep(.02,.14,abs(q.y-(q.x-.41))))*(1.-smoothstep(.55,.74,q.x));
+      ink = max(max(branch,twig)*(1.-smoothstep(.73,1.,r)),1.-smoothstep(.16,.49,r));
+    }
+    gl_FragColor = vec4(mix(vec3(.84,.93,1.),vec3(1.,.985,.96),vKind),ink*vAlpha);
   }
 `;
 
@@ -116,7 +132,7 @@ function CloudFace() {
 }
 
 /**
- * Single THREE.Points + custom ShaderMaterial Pom-Pom Snow System with 3 depth sizes,
+ * Two snow textures in a single THREE.Points draw,
  * breeze sway, base-height fadeout, and 3 clickable dreamy hazy wool-felt clouds!
  */
 export function PomPomSnowSystem({
@@ -128,6 +144,7 @@ export function PomPomSnowSystem({
   const cloudBounceRefs = useRef<number[]>([0, 0, 0]);
   const cloudGroupRefs = useRef<Array<THREE.Group | null>>([]);
   const { gl } = useThree();
+  const reduced=useMemo(()=>window.matchMedia('(prefers-reduced-motion: reduce)'),[]);
 
   // Shared puff geometries for the dreamy hazy wool-felt clouds
   const cloudPuffs = useMemo(
@@ -148,28 +165,19 @@ export function PomPomSnowSystem({
     const phases = new Float32Array(SNOW_COUNT);
     const speeds = new Float32Array(SNOW_COUNT);
 
-    for (let i = 0; i < SNOW_COUNT; i++) {
-      const layer = i % 12;
-      positions[i * 3] = (Math.random() - 0.5) * 14.5;
-      positions[i * 3 + 1] = Math.random() * 9.5;
-      positions[i * 3 + 2] =
-        layer === 0
-          ? 2.2 + Math.random() * 3.0 // front delicate flakes
-          : layer < 9
-            ? -2.37 + Math.random() * 1.52 // behind tree, inside arch
-            : -6.5 + Math.random() * 4.2; // background
-
-      sizes[i] =
-        layer === 0
-          ? 6.5 + Math.random() * 4.0
-          : layer < 9
-            ? 2.9 + Math.random() * 4.3
-            : 4.0 + Math.random() * 2.5;
-
-      phases[i] = Math.random() * Math.PI * 2;
-      speeds[i] = 0.21 + Math.random() * (layer === 0 ? .71 : .39);
+    const kinds=new Float32Array(SNOW_COUNT);
+    for(let i=0;i<SNOW_COUNT;i++){
+      const burst=i>=FINE+LARGE, large=i>=FINE;
+      const far=!burst && i%4!==0;
+      kinds[i]=burst?2:large?1:0;
+      positions[i*3]=(Math.random()-.5)*(burst?1.65:far?40:20);
+      positions[i*3+1]=Math.random()*(far?29:10);
+      positions[i*3+2]=burst?Math.random()-.5:far?-4-Math.random()*7:-2.82+Math.random()*1.42;
+      sizes[i]=large?9+Math.random()*12:3.2+Math.random()*4.3;
+      phases[i]=Math.random()*Math.PI*2;
+      speeds[i]=burst?1.32+Math.random()*1.6:large?.76+Math.random()*.62:.32+Math.random()*.41;
     }
-
+    geo.setAttribute('aKind',new THREE.BufferAttribute(kinds,1));
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
@@ -185,16 +193,15 @@ export function PomPomSnowSystem({
     return { geometry: geo, uniforms: u };
   }, []);
 
-  useFrame(({ clock }, delta) => {
-    const t = clock.getElapsedTime();
-    const dt = Math.min(0.05, delta);
-    uniforms.uTime.value = t;
+  useFrame((_, delta) => {
+    const dt = reduced.matches ? 0 : Math.min(.15,delta);
+    const t = uniforms.uTime.value += dt;
     uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
 
     if (burstStrengthRef.current > 0) {
       burstStrengthRef.current = Math.max(0, burstStrengthRef.current - dt * 0.45);
     }
-    uniforms.uBurstStrength.value = burstStrengthRef.current;
+    uniforms.uBurstStrength.value = reduced.matches ? 0 : burstStrengthRef.current;
     uniforms.uBurstCenter.value.copy(burstCenterRef.current);
 
     CLOUDS.forEach((c, idx) => {
@@ -217,7 +224,7 @@ export function PomPomSnowSystem({
   return (
     <group>
       {/* Delicate Cream Pom-Pom Snow Particles */}
-      <points geometry={geometry} frustumCulled={false}>
+      <points raycast={()=>null} geometry={geometry} frustumCulled={false}>
         <shaderMaterial
           vertexShader={vertexShader}
           fragmentShader={fragmentShader}
@@ -239,6 +246,7 @@ export function PomPomSnowSystem({
             scale={cloud.scale}
             onClick={(e) => {
               e.stopPropagation();
+              if(e.delta>5)return;
               burstCenterRef.current.set(...cloud.pos);
               burstStrengthRef.current = 1.6;
               cloudBounceRefs.current[idx] = 1.3;

@@ -1,3 +1,5 @@
+import {useContext} from 'react';
+import {QuestTap} from '../ui/LittleQuests';
 import {Contact} from './WinterLight';
 import {ease,phrase,useAct} from './Performance';
 import { Fabric, Pile, textile } from './Textiles';
@@ -198,6 +200,7 @@ function Face({sun=false}:{sun?:boolean}){
 }
 
 function Charis({toast}:{toast:Toast}){
+  const quest=useContext(QuestTap);
   const act=useAct('Charis');
   const head=useRef<Group>(null), hand=useRef<Group>(null),phone=useRef<Group>(null);
   useFrame(({clock})=>{
@@ -216,7 +219,7 @@ function Charis({toast}:{toast:Toast}){
     phone.current.rotation.x=-.43-.05*swipe+.16*glance;
   });
   return <group position={[-3.08,.025,-.03]} rotation-y={.52} scale={.94}
-    onClick={e=>{e.stopPropagation(); act.trigger();toast('CHARIS')}}>
+    onClick={e=>{e.stopPropagation(); if(e.delta>5)return;act.trigger();toast('CHARIS');quest('charis')}}>
     <RoundedBox args={[.78,.12,.69]} radius={.05} position={[0,.52,0]} castShadow>
       <Fabric color="#a04a29" finish="wood"/>
     </RoundedBox>
