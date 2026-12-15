@@ -1,34 +1,36 @@
-# 一頁星光｜Jolly 角色交接備註
+# The Christmas Wishing Tree · 2026-12-15
 
-2026-12-14 · ChatGPT → Antigravity · 美術資產版本 [f274315](https://github.com/myrockfellow-del/star-of-bethlehem/commit/f274315c79130934df39c2617c4851bc9841b05d)
+## 本輪入口
 
-**目前進度：模型已交付，網頁尚未接入。** 下一步請在 Antigravity 開啟既有專案，先完成三隻角色的即時渲染預覽，再接回賀卡互動。Joshua 負責視覺驗收。
-
-## 聖誕許願樹｜七彩樹與滿版積雪
-
-**新增於 2026-12-14，網頁尚未套用。** 角色仍依下方 Jolly 規格整合。場景與封面請用 [winter.patch](docs/jolly/winter.patch)，基準為 `4c2c85f`。保留現有角色整合與互動，先用 Git 檢查工作區，若有衝突請按檔案合併，避免覆蓋本機工作。
-
-[封面參考圖](docs/jolly/Cover.jpg) · [展開全景](docs/jolly/Wishing-Tree.jpg) · [封面色圖](public/jolly/wishing-tree.png) · [燙金遮罩](public/jolly/foil.png)
-
-**依本機進度擇一套用**。已套用上一版 89a7cd5 內的 winter.patch 時，只需將下方兩行 git 指令中的 winter.patch 換成 [edge.patch](docs/jolly/edge.patch)。尚未套用時，直接使用下方完整補丁。兩份不要重複執行。
+[art/wishing-tree](https://github.com/myrockfellow-del/star-of-bethlehem/tree/art/wishing-tree) 包含實作，main 保留原站。請用獨立工作目錄驗收，保留 Antigravity 原有修改。**不要疊加舊 winter.patch 或 edge.patch**。它們與舊預覽圖僅留作歷史紀錄。後續請合併分支的程式差異。
 
 ```sh
-git apply --check docs/jolly/winter.patch
-git apply docs/jolly/winter.patch
+git fetch origin
+git worktree add --detach ../tree-review origin/art/wishing-tree
+cd ../tree-review
+npm ci
+node --test server/tree.test.mjs
 npm run typecheck
 npm run build
-npm run dev
+node server/tree.mjs
 ```
 
-### 場景驗收
+使用 Node 24，開啟 http://127.0.0.1:8787/ 。開發時另開終端機執行 npm run dev，Vite 會把 /api/wishes 轉給 8787。使用兩個獨立瀏覽器測試同一網址。
 
-- [ ] 封面維持酒紅與金框，中央換成深綠樹冠與洛克斐勒中心風格的繽紛燈海，金星與標題保持金色。色圖與[彩燈自發光圖](public/jolly/shine.png)使用 sRGB，金箔遮罩使用線性資料。手機直式確認框線完整及中文朝向正確。
-- [ ] 開卡時暖主光照亮兩隻玩偶，後側冷光勾出樹冠。雪地分得出迎光面和陰影，白鬍子、雪人與紙框仍有紋理。以 Blender 圖作美術對照，依 WebGL 實機調光。
-- [ ] 展開後以連續的厚雪包覆底板四角、前緣與兩側。正面、俯視與斜側視角都不應露出底板紙面、金邊或紅色書口。冰場和直立拱窗保留。測試反向捲動、冰場邊緣和前緣短靴。540 顆雪粒以後景為主，避免遮住豆豆眼和表單。
-- [ ] 卡片全開約 2.2 秒後，伯利恆之星用 1.08 秒躍起並旋轉一圈，落回原位後隨機等待 4.5–8.5 秒。許願慶祝時延後新動作。系統要求減少動態時停用自動旋跳。
-- [ ] 回傳桌機和手機的封面、全景與至少 13 秒實機錄影，確認星芒不撞雲、畫面沒有過曝或穿模。
+## 驗收順序
 
-**檢查範圍**　補丁已在上述基準檔案上試套，並完成 TSX 語法解析。型別、完整建置及實機渲染由 Antigravity 接續。預覽圖為 Blender 渲染，離線動畫的兩次旋跳為固定時間點。
+1. 紅金封面的彩燈分區閃爍。原始圖檔保留舊稿，英文版由封面 shader 隱去中文副標。展開後維持橢圓雪地和紅金書口，檢查背光、飄雪與伯利恆之星。網站文案全英文，訪客可用自己的語言寫願望。
+2. Make a wish 或郵筒開啟 TO SANTA，只有 FROM 與 MY WISH 兩個內容欄位。卡片下方須勾選公開告知才可送出。舊瀏覽器的私人願望不自動移轉。
+3. 讓 A 送件，B 看見同一顆吊飾並點開原文。平時每 7 秒同步，寫卡、讀卡與掛飾動畫時暫停。伺服器只保留最新十張，第十一張沿用最舊位置。Shake the tree 只搖樹。驗證斷線、空白、連續送件和兩個視窗同時送出。
+4. [Sisters.tsx](https://github.com/myrockfellow-del/star-of-bethlehem/blob/art/wishing-tree/src/components/scene/Sisters.tsx) 使用原創即時 3D 節點。CHARIS 黑衣、直髮淺金髮尾、大耳機、坐姿滑手機，點選顯示名字。ELISA 深色長捲髮、白色雙層荷葉裙。私人照片不進版控。
+5. 每次本人送出成功，ELISA 飛來提著對應掛飾。樹將目標轉向正面，她停一下，放手後飛走，祝福卡才開啟。另一段奔跑於同頁成功許願後解鎖，閒置 12–36 秒後隨機從左或右跑過，讀寫卡片或闔卡時取消。旁觀者只收到掛飾。減少動態模式略過這兩段表演。測試上下層及原本背向鏡頭的掛點。
+6. Joshua 設計三個彩蛋任務。請保留既有小互動，等題目與觸發條件定稿再接入。
+
+## 上線前
+
+目前為驗收分支，未部署。server/tree.mjs 用 Node 內建 SQLite 儲存，預設 wishes.sqlite。正式環境需單一常駐服務和持久磁碟，以 WISH_DB 指向 dist 外的檔案，HOST 和 PORT 控制監聽。純靜態託管或無持久磁碟的函式環境需另接共享資料庫。公開前安排 HTTPS、送件限流、檢舉及管理刪除機制。不要把測試資料庫提交到 Git。
+
+請回傳桌機與手機直式錄影，檢查燈光過曝、遮擋、髮尾與椅背穿模、手與掛繩的位置、幀率及觸控。現有三位角色仍使用原站即時模型，以下 GLB 替換工作獨立進行。
 
 ## 角色整合的第一個任務
 
