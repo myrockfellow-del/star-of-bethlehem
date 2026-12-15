@@ -23,54 +23,73 @@ function Cord({points,r,c}:{points:Vec[];r:number;c:string}){
 }
 
 // Curved panel for a straight fringe, with a soft rolled edge at brow height.
-function Fringe({curly}:{curly:boolean}) {
+function Fringe() {
   const cap=useMemo(()=>{
     const g=new SphereGeometry(1,72,28,-Math.PI*.012,Math.PI*1.024,0,Math.PI/2);
     const a=g.attributes.position;
     for(let i=0;i<a.count;i++){
       const x=a.getX(i),y=a.getY(i),z=a.getZ(i);
-      const edge=(curly?.157:.087)-.05*x*x+.004*Math.sin(14*x+.3);
+      const edge=.087-.05*x*x+.004*Math.sin(14*x+.3);
       a.setXYZ(i,.402*x,edge+(.445-edge)*y,.383*z-.021+.005*Math.sin(28*x)*z*(1-y));
     }
     a.needsUpdate=true;
     g.computeVertexNormals();
     return g;
-  },[curly]);
+  },[]);
   return <group>
-    <mesh geometry={cap} castShadow><meshStandardMaterial side={DoubleSide} color={curly?'#382124':hair} roughness={.88}/></mesh>
-    {curly ? Array.from({length:6},(_,i)=>{
-      const x=(i-2.5)*.115, z=.35-1.42*x*x;
-      return <group key={i} position={[x,.154+.025*Math.sin(i*3.8)-.38*x*x,z]} rotation-y={x*2.3}>
-        <Felt p={[0,.047,-.034]} r={[.098,.118,.08]} c="#392327"/>
-        <Cord r={.033} c={i%2?'#412525':'#4b2c29'} points={Array.from({length:26},(_,j)=>{
-          const a=j*.28+.12, r=.093-j*.003;
-          return [Math.cos(a)*r,Math.sin(a)*r+.009,.006+j*.002] as Vec;
-        })}/>
-      </group>
-    }) : <Cord c={hair} r={.013} points={Array.from({length:41},(_,i)=>{
+    <mesh geometry={cap} castShadow><meshStandardMaterial side={DoubleSide} color={hair} roughness={.88}/></mesh>
+    {<Cord c={hair} r={.013} points={Array.from({length:41},(_,i)=>{
       const a=i*Math.PI/40,x=Math.cos(a);
       return [.397*x,.093-.05*x*x+.004*Math.sin(14*x+.3),.371*Math.sin(a)-.019] as Vec;
     })}/>}
   </group>
 }
 
-function Ringlets({d}:{d:number}){
-  return <>{[0,1,2].map(i=>{
-    const points=Array.from({length:62},(_,j)=>{
-      const u=j/61,a=u*Math.PI*(5.1+i*.43)+i*1.75;
-      const radius=(.056+.012*i)*Math.min(1,u*5);
-      const spread=Math.min(1,u*4);
-      const forward=i===0 ? .16+.03*Math.sin(Math.PI*u) : -.095-(i-1)*.155;
-      return [d*(.245+spread*(.115+.026*i)+.036*Math.sin(u*Math.PI)+radius*Math.sin(a)),
-        .19-u*(.91+.09*Math.cos(2*i)),forward*spread+radius*Math.cos(a)-.015*u] as Vec;
-    });
-    const color=['#432624','#331d20','#492a28'][i];
-    return <group key={i}>
-      <Cord points={points} r={.056+i*.007} c={color}/>
-      <Felt p={points[0]} r={[.063,.064,.064]} c={color}/>
-      <Felt p={points[61]} r={[.056+i*.007,.059,.056+i*.007]} c={color}/>
-    </group>
-  })}</>
+// Sculpt each lock around a smooth centre line, with soft tapered ends.
+function Lock({path,width,depth,color}:{path:Vec[];width:number;depth:number;color:string}){
+  const shape=useMemo(()=>{
+    const line=new CatmullRomCurve3(path.map(p=>new Vector3(...p)));
+    const g=new SphereGeometry(1,22,38);
+    const a=g.attributes.position;
+    for(let i=0;i<a.count;i++){
+      const t=(1-a.getY(i))/2;
+      const center=line.getPoint(t);
+      const taper=1.15-.43*t;
+      a.setXYZ(i,center.x+a.getX(i)*width*taper,center.y,center.z+a.getZ(i)*depth*taper);
+    }
+    g.computeVertexNormals();
+    return g;
+  },[path,width,depth]);
+  return <mesh geometry={shape} castShadow>
+    <meshPhysicalMaterial color={color} roughness={.78} sheen={.36} sheenColor="#654e49"/>
+  </mesh>
+}
+
+const cocoa='#281c21';
+function SoftHair(){
+  return <group>
+    <Felt p={[0,.084,-.06]} r={[.429,.374,.36]} c={cocoa}/>
+    <Felt p={[0,-.245,-.201]} r={[.423,.567,.196]} c={cocoa}/>
+    {sides.map(d=><group key={d} scale-x={d}>
+      <Lock color={cocoa} width={.137} depth={.229}
+        path={[[.125,.404,-.055],[.301,.265,-.052],[.351,-.078,-.058],[.356,-.38,-.098],[.413,-.64,-.142],[.329,-.846,-.133]]}/>
+      <Lock color="#312126" width={.089} depth={.106}
+        path={[[.15,.369,.097],[.331,.164,.115],[.36,-.147,.122],[.328,-.395,.105],[.388,-.63,.129],[.275,-.78+.038*d,.164]]}/>
+      <Lock color="#38262a" width={.047} depth={.048}
+        path={[[.32,.21,.121],[.353,.01,.192],[.32,-.19,.184],[.295,-.355,.198],[.34,-.516,.233],[.246,-.684+.033*d,.217]]}/>
+    </group>)}
+    {/* A heavier sweep to the left, two fine wisps and a soft return at the right temple. */}
+    <Lock color={cocoa} width={.16} depth={.085}
+      path={[[.092,.431,.037],[.008,.34,.186],[-.088,.209,.289],[-.164,.098,.312],[-.307,.055,.202]]}/>
+    <Lock color="#302027" width={.087} depth={.052}
+      path={[[.097,.378,.172],[.028,.261,.298],[-.053,.132,.356],[-.142,.061,.369],[-.233,.039,.307]]}/>
+    <Lock color="#2e2024" width={.113} depth={.08}
+      path={[[.079,.419,.035],[.182,.295,.192],[.248,.159,.257],[.279,.036,.252],[.334,-.06,.154]]}/>
+    <Lock color="#38252a" width={.026} depth={.025}
+      path={[[.07,.322,.218],[.055,.209,.328],[.077,.109,.356],[.062,.034,.382]]}/>
+    <Lock color="#38252a" width={.021} depth={.021}
+      path={[[.121,.317,.219],[.177,.187,.308],[.19,.091,.323],[.169,.022,.345]]}/>
+  </group>
 }
 
 function CatBag({mint=false}:{mint?:boolean}){
@@ -125,19 +144,18 @@ function Tulle({layer}:{layer:number}){
 }
 
 function Face({sun=false}:{sun?:boolean}){
-  const yarn=sun?'#352127':hair;
+
   return <group>
-    <Felt p={[0,.03,-.07]} r={[.41,.406,.36]} c={yarn}/>
+    {sun ? <SoftHair/> : <Felt p={[0,.03,-.07]} r={[.41,.406,.36]} c={hair}/>}
     <Felt p={[0,-.035,.04]} r={[.37,.34,.33]} c={skin}/>
     {sides.map(d=><group key={d}>
       <mesh position={[d*.135,-.05,.348]}>
         <sphereGeometry args={[.026,14,10]}/><meshStandardMaterial color="#0d0711" roughness={.17}/>
       </mesh>
       <Felt p={[d*.22,-.11,.296]} r={[.053,.025,.018]} c="#f69789"/>
-      <Felt p={[d*.32,-.30,-.142]} r={[sun?.147:.112,.574,.213]} tilt={d*.07} c={yarn}/>
-      {sun && <Ringlets d={d}/>}
+      {!sun && <Felt p={[d*.32,-.30,-.142]} r={[.112,.574,.213]} tilt={d*.07} c={hair}/>}
     </group>)}
-    <Fringe curly={sun}/>
+    {!sun && <Fringe/>}
     {!sun && <group>
       <Cord r={.046} c={hair} points={[[.32,.125,.18],[.354,-.12,.15],[.34,-.34,.215],[.329,-.59,.31],[.283,-.76,.348]]}/>
       <Cord r={.024} c="#e3ac52" points={[[.337,.092,.191],[.34,-.111,.186],[.335,-.338,.258],[.316,-.568,.35],[.275,-.757,.376]]}/>
