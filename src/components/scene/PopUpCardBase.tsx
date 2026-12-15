@@ -14,6 +14,7 @@ import {
 } from '../../utils/proceduralTextures';
 
 interface PopUpCardBaseProps {
+  onOpenCard?: () => void;
   openProgressRef: React.MutableRefObject<number>;
   children: ReactNode;
 }
@@ -87,7 +88,7 @@ function createFoilStarGeometry(outerR = 0.13, innerR = 0.04): THREE.ExtrudeGeom
  *   swings open to become the upright Midnight Starlit Storybook Arch backdrop with 3D
  *   layered paper-cut winter hills, revealing the frosted skating rink & popping up all 3D props!
  */
-export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps) {
+export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCardBaseProps) {
   const cardRootRef = useRef<THREE.Group>(null);
   const topCoverHingeRef = useRef<THREE.Group>(null);
   const popUpStageRef = useRef<THREE.Group>(null);
@@ -179,7 +180,7 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
 
     if (cardRootRef.current) {
       // Gentle dreamy hover strictly when closed; settles completely still once laid down
-      const closedWeight = Math.pow(1 - ease, 2);
+      const closedWeight = reduced.matches ? 0 : Math.pow(1 - ease, 2);
       const floatY = closedWeight * Math.sin(t * 1.4) * 0.09;
       const floatRotY = closedWeight * Math.sin(t * 0.7) * 0.045;
 
@@ -367,6 +368,12 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
               rotation=[Math.PI, 0, 0] ensures that when folded closed (hinge +90deg) and
               held upright (cardRoot +90deg), the cover faces STRAIGHT AT THE CAMERA, right-side up! */}
           <mesh
+            onClick={event=>{
+              if(openProgressRef.current < .1 && event.delta < 6){
+                event.stopPropagation();
+                onOpenCard?.();
+              }
+            }}
             position={[0, 0, -CARD_THICKNESS / 2 - 0.008]}
             rotation={[Math.PI, 0, 0]}
           >
@@ -377,7 +384,8 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
                 // Sample blank velvet below the legacy subtitle on every artwork layer.
                 shader.fragmentShader = 'uniform float uSparkTime;\n' + shader.fragmentShader
                   .replace('#include <map_fragment>', `
-                    vec2 artUV = vMapUv;
+                    vec2 originalUV = vMapUv;
+                    vec2 artUV = originalUV;
                     if (abs(artUV.x - 0.5) < 0.088 && abs(artUV.y - 0.161) < 0.03) {
                       artUV.y = 0.12;
                     }
@@ -388,6 +396,13 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
                   `)
                   .replace('#include <emissivemap_fragment>', `
                     #include <emissivemap_fragment>
+                    // Three foil stars in the space between the engraved rules.
+                    vec2 uvStar = abs(originalUV - vec2(.5,.161));
+                    float sideStar = step(.022, uvStar.x);
+                    uvStar.x = abs(uvStar.x - sideStar*.044)*1.42;
+                    float dStar = sqrt(uvStar.x)+sqrt(uvStar.y);
+                    float stamp = 1.-smoothstep(.137,.153,dStar+sideStar*.04);
+                    totalEmissiveRadiance += stamp * vec3(1.3,.76,.18);
                     float down = 0.82 - artUV.y;
                     if (down > 0.0 && down < 0.447 && abs(artUV.x - 0.5) < 0.022 + 0.31 * down) {
                       vec2 cell = floor(artUV * vec2(118.,84.));

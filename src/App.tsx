@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   BookOpen,
-  ChevronDown,
+  ArrowRight,
   Mail,
   RotateCcw,
   Sparkles,
@@ -167,7 +167,7 @@ export function App() {
     soundFX.playChime(2);
     window.scrollTo({
       top: el.scrollHeight - window.innerHeight,
-      behavior: 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   };
 
@@ -176,7 +176,7 @@ export function App() {
     setSelectedWishId(null);
     window.scrollTo({
       top: 0,
-      behavior: 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
   };
 
@@ -212,6 +212,7 @@ export function App() {
 
   const handleFlightComplete = useCallback((flight: FlightEvent) => {
     setActiveFlight(null);
+    setToast(null);
     setHighlightedWishId(flight.wish.id);
     // Trigger full-tree light-up pulse & Star of Bethlehem downward blessing beam!
     celebrateUntilRef.current = performance.now() + 5200;
@@ -232,6 +233,7 @@ export function App() {
     <div className="relative min-h-screen w-full">
       {/* ===== 3D WEBGL POP-UP CARD CANVAS ===== */}
       <ChristmasScene
+        onOpenCard={scrollToOpenCard}
         elisa={elisa}
         openProgressRef={openProgressRef}
         isCardOpen={isCardOpen}
@@ -257,114 +259,37 @@ export function App() {
         aria-hidden="true"
       />
 
-      {/* ===== FIXED TOP HUD: Woven Toy-Tag Logo & Controls ===== */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between p-4 sm:p-6">
-        {isCardOpen ? <BethlehemLogo compact /> : <span />}
-
-        <div className="pointer-events-auto flex items-center gap-2">
-          {isCardOpen && (
-            <button
-              type="button"
-              aria-label="Close card" onClick={scrollToCloseCard}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E5C158]/45 bg-[#0A1128]/70 px-3.5 py-2 text-xs font-bold text-[#FAF7F2] backdrop-blur-md transition hover:border-[#FFD166] hover:bg-[#1C2541]/85"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-[#FFD166]" />
-              <span className="hidden sm:inline">Close card</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleToggleSound}
-            aria-label={soundEnabled ? 'Mute sound' : 'Enable sound'}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#E5C158]/45 bg-[#0A1128]/70 text-[#FFD166] backdrop-blur-md transition hover:border-[#FFD166] hover:bg-[#1C2541]/85"
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-4 w-4" />
-            ) : (
-              <VolumeX className="h-4 w-4 opacity-60" />
-            )}
+      <header className="village-head">
+        {isCardOpen?<BethlehemLogo/>:<span/>}
+        <div>
+          {isCardOpen&&<button disabled={!!activeFlight} aria-label="Close card" onClick={scrollToCloseCard}><RotateCcw size={17}/></button>}
+          <button onClick={handleToggleSound} aria-label={soundEnabled?'Mute sound':'Enable sound'}>
+            {soundEnabled?<Volume2 size={18}/>:<VolumeX size={18}/>}
           </button>
         </div>
       </header>
-
-      {/* ===== COVER SCROLL PROMPT (Visible while closed / scrolling open) ===== */}
-      {!isCardOpen && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-7 z-30 flex flex-col items-center gap-3 px-4 text-center">
-          <div className="pointer-events-auto flex flex-col items-center gap-2.5">
-            <button
-              type="button"
-              onClick={scrollToOpenCard}
-              className="animate-float-slow inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#FFD166]/80 bg-[#E63946] px-6 py-3 text-sm font-bold text-[#FAF7F2] shadow-[0_12px_32px_rgba(230,57,70,0.45)] transition hover:scale-105 hover:bg-[#D62E3B]"
-            >
-              <Sparkles className="h-4 w-4 text-[#FFD166]" />
-              Open the card
-            </button>
-
-            <div className="flex items-center gap-1.5 rounded-full bg-[#0A1128]/65 px-3.5 py-1.5 text-xs font-bold text-[#F3EDE2]/85 backdrop-blur-md">
-              <ChevronDown className="h-3.5 w-3.5 animate-bounce text-[#FFD166]" />
-              <span>Scroll to unfold · {scrollPct}%</span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===== INTERACTIVE VILLAGE HUD (Visible once card is fully opened) ===== */}
-      {isCardOpen && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2.5 px-4">
-           {offline && <p role="status" className="rounded bg-black/70 p-2 text-white">Tree offline. Reconnecting…</p>}
-          {toast && (
-            <div className="animate-pop-bubble max-w-md rounded-2xl border border-[#FFD166]/65 bg-[#0A1128]/88 px-4 py-2 text-center text-xs font-bold text-[#FAF7F2] shadow-xl backdrop-blur-md">
-              {toast}
-            </div>
-          )}
-
-          {/* Subtle drag/tap hint */}
-          {!elisa && !activeFlight && <p className="hidden rounded-full bg-[#0A1128]/55 px-3.5 py-1 text-[11px] font-medium text-[#F3EDE2]/80 backdrop-blur-sm sm:block">
-            Drag to turn · Tap an ornament to read a wish
-          </p>}
-
-          {/* Bottom Action Pill Bar */}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-[#E5C158]/40 bg-[#0A1128]/78 p-2 shadow-[0_16px_40px_rgba(5,9,24,0.65)] backdrop-blur-md">
-            <button
-              type="button"
-              disabled={!!activeFlight}
-              onClick={() => {
-                soundFX.playChime(3);
-                setWishComposerOpen(true);
-              }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#E63946] px-5 py-2.5 text-xs font-bold text-[#FAF7F2] shadow-[0_6px_18px_rgba(230,57,70,0.45)] transition hover:scale-[1.03] hover:bg-[#D62E3B] sm:text-sm"
-            >
-              <Mail className="h-4 w-4 text-[#FFD166]" />
-              Make a wish
-            </button>
-
-            <button
-              type="button"
-              disabled={!!activeFlight || !wishes.length}
-              onClick={() => {
-                soundFX.playChime(1);
-                if (wishes[0]) setSelectedWishId(wishes[0].id);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E5C158]/40 bg-[#1C2541]/85 px-4 py-2.5 text-xs font-bold text-[#FAF7F2] transition hover:border-[#FFD166] hover:bg-[#263358]"
-            >
-              <BookOpen className="h-3.5 w-3.5 text-[#FFD166]" />
-              Wishes ({wishes.length}/{MAX_STORED_WISHES})
-            </button>
-
-            <button
-              type="button"
-              disabled={!!activeFlight} onClick={handleShakeTree}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#7EB09B]/45 bg-[#1F4538]/85 px-4 py-2.5 text-xs font-bold text-[#FAF7F2] transition hover:border-[#FFD166] hover:bg-[#2B5949]"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[#FFD166]" />
-              Shake the tree
-            </button>
-          </div>
-        </div>
-      )}
+      {!isCardOpen?<div className="cover-invite">
+        <button className="seal" onClick={scrollToOpenCard}>Open the card <ArrowRight size={17}/></button>
+        <span>{scrollPct>0?`Unfolding · ${scrollPct}%`:'Or scroll to unfold'}</span>
+      </div>:<div className="village-menu">
+        {offline&&<p role="status">Tree offline. Reconnecting…</p>}
+        {toast&&<p role="status">{toast}</p>}
+        {!activeFlight&&!elisa&&!toast&&!offline&&<small>{wishes.length?'Tap an ornament to read a wish':'Hang the first wish on the tree'}</small>}
+        <nav aria-label="Tree actions">
+          <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setWishComposerOpen(true)}}>
+            <Mail size={17}/>Make a wish
+          </button>
+          <button disabled={!!activeFlight||!wishes.length} onClick={()=>{soundFX.playChime(1);if(wishes[0])setSelectedWishId(wishes[0].id)}}>
+            <BookOpen size={16}/> Wishes {wishes.length}/{MAX_STORED_WISHES}
+          </button>
+          <button aria-label="Shake the tree" disabled={!!activeFlight} onClick={handleShakeTree}>
+            <Sparkles size={16}/><span>Shake the tree</span>
+          </button>
+        </nav>
+      </div>}
 
       {/* ===== 2D MODALS ===== */}
-      {(wishComposerOpen || selectedWish) && <WishCard wish={selectedWish}
+      {(wishComposerOpen || selectedWish) && <WishCard wish={selectedWish} count={wishes.length} index={wishes.findIndex(w=>w.id===selectedWishId)}
         onClose={() => {setWishComposerOpen(false); setSelectedWishId(null)}}
         onSubmit={handleCreateWish}
         step={dir => {

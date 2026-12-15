@@ -16,6 +16,7 @@ import { WishFlightStream } from './WishFlightStream';
 import { PomPomSnowSystem } from './PomPomSnowSystem';
 
 export interface ChristmasSceneProps {
+  onOpenCard?: () => void;
   elisa: boolean;
   openProgressRef: React.MutableRefObject<number>;
   isCardOpen: boolean;
@@ -255,7 +256,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         />
 
         {/* Luxury Pop-Up Card & Complete 3D Village */}
-        <PopUpCardBase openProgressRef={props.openProgressRef}>
+        <PopUpCardBase onOpenCard={props.onOpenCard} openProgressRef={props.openProgressRef}>
           <RockefellerPlushTree
             openProgressRef={props.openProgressRef}
             celebrateUntilRef={props.celebrateUntilRef}
