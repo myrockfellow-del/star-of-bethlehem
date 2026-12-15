@@ -1,4 +1,6 @@
-import {useMemo,useRef} from 'react';
+import { Fabric, Pile, textile } from './Textiles';
+import { SafetyBeadEye } from './JellycatCharacterDrafts';
+import {memo,useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {RoundedBox} from '@react-three/drei';
 import {CatmullRomCurve3, Vector3, SphereGeometry, CylinderGeometry, DoubleSide, type Group} from 'three';
@@ -7,18 +9,31 @@ type Vec = [number,number,number];
 type Toast = (name:string)=>void;
 const ink='#191922', hair='#100f19', cream='#fffaf0', skin='#ffceaa', gold='#e8ad4e';
 const sides=[-1,1];
-function Felt({p,r,c,tilt=0}:{p:Vec;r:Vec;c:string;tilt?:number}){
-  return <mesh position={p} scale={r} rotation-z={tilt} castShadow>
-    <sphereGeometry args={[1,22,16]}/>
-    <meshPhysicalMaterial color={c} roughness={0.91} sheen={0.64} sheenColor={c} />
+const Felt=memo(function Felt({p,r,c,tilt=0,finish='nap'}:{
+  p:Vec;r:Vec;c:string;tilt?:number;finish?:'nap'|'rib'|'yarn'
+}){
+  const [x,y,z]=r;
+  const radius=Math.max(x,y,z);
+  const geometry=useMemo(()=>new SphereGeometry(1,radius>.25?48:22,radius>.25?32:16).scale(x,y,z),[x,y,z,radius]);
+  useEffect(()=>()=>geometry.dispose(),[geometry]);
+  const wood=c==='#793820'||c==='#a04a29';
+  const glossy=c==='#151421'||c==='#07525c'||c==='#482124'||(c===hair && radius<.04);
+  const area=x*y+y*z+z*x;
+  return <mesh position={p} geometry={geometry} rotation-z={tilt} castShadow receiveShadow>
+    {glossy ? <meshPhysicalMaterial color={c} roughness={.13} clearcoat={1}/> :
+      <Fabric color={c} finish={wood?'wood':finish} size={Math.min(1,radius*4)}/>}
+    {!wood && area>.024 && <Pile surface={geometry} color={c}
+      length={c===skin?.0045:finish==='yarn'?.011:.014}
+      count={Math.min(11000,Math.ceil(area*31000))} comb={finish==='yarn'}/>}
   </mesh>
-}
+},(a,b)=>a.c===b.c && a.tilt===b.tilt && a.finish===b.finish &&
+  a.p.every((v,i)=>v===b.p[i]) && a.r.every((v,i)=>v===b.r[i]));
 
 function Cord({points,r,c}:{points:Vec[];r:number;c:string}){
   const curve=useMemo(()=>new CatmullRomCurve3(points.map(p=>new Vector3(...p))),[points]);
   return <mesh castShadow>
     <tubeGeometry args={[curve,Math.max(16,points.length*2),r,9,false]}/>
-    <meshStandardMaterial color={c} roughness={.78}/>
+    <Fabric color={c} finish={r>.018?"yarn":"weave"} size={.26}/>
   </mesh>
 }
 
@@ -36,8 +51,12 @@ function Fringe() {
     g.computeVertexNormals();
     return g;
   },[]);
+  useEffect(()=>()=>cap.dispose(),[cap]);
   return <group>
-    <mesh geometry={cap} castShadow><meshStandardMaterial side={DoubleSide} color={hair} roughness={.88}/></mesh>
+    <mesh geometry={cap} castShadow receiveShadow>
+      <Fabric color={hair} finish="yarn"/>
+      <Pile surface={cap} color={hair} length={.012} count={9500} comb/>
+    </mesh>
     {<Cord c={hair} r={.013} points={Array.from({length:41},(_,i)=>{
       const a=i*Math.PI/40,x=Math.cos(a);
       return [.397*x,.093-.05*x*x+.004*Math.sin(14*x+.3),.371*Math.sin(a)-.019] as Vec;
@@ -46,7 +65,7 @@ function Fringe() {
 }
 
 // Sculpt each lock around a smooth centre line, with soft tapered ends.
-function Lock({path,width,depth,color}:{path:Vec[];width:number;depth:number;color:string}){
+const Lock=memo(function Lock({path,width,depth,color}:{path:Vec[];width:number;depth:number;color:string}){
   const shape=useMemo(()=>{
     const line=new CatmullRomCurve3(path.map(p=>new Vector3(...p)));
     const g=new SphereGeometry(1,22,38);
@@ -60,16 +79,19 @@ function Lock({path,width,depth,color}:{path:Vec[];width:number;depth:number;col
     g.computeVertexNormals();
     return g;
   },[path,width,depth]);
-  return <mesh geometry={shape} castShadow>
-    <meshPhysicalMaterial color={color} roughness={.78} sheen={.36} sheenColor="#654e49"/>
+  useEffect(()=>()=>shape.dispose(),[shape]);
+  return <mesh geometry={shape} castShadow receiveShadow>
+    <Fabric color={color} finish="yarn" size={.72}/>
+    <Pile surface={shape} color={color} length={.009} count={Math.ceil(width*24500)} comb/>
   </mesh>
-}
+},(a,b)=>a.color===b.color && a.depth===b.depth && a.width===b.width &&
+  a.path.length===b.path.length && a.path.every((p,i)=>p.every((v,j)=>v===b.path[i][j])));
 
 const cocoa='#281c21';
 function SoftHair(){
   return <group>
-    <Felt p={[0,.084,-.06]} r={[.429,.374,.36]} c={cocoa}/>
-    <Felt p={[0,-.245,-.201]} r={[.423,.567,.196]} c={cocoa}/>
+    <Felt p={[0,.084,-.06]} r={[.429,.374,.36]} c={cocoa} finish="yarn"/>
+    <Felt p={[0,-.245,-.201]} r={[.423,.567,.196]} c={cocoa} finish="yarn"/>
     {sides.map(d=><group key={d} scale-x={d}>
       <Lock color={cocoa} width={.137} depth={.229}
         path={[[.125,.404,-.055],[.301,.265,-.052],[.351,-.078,-.058],[.356,-.38,-.098],[.413,-.64,-.142],[.329,-.846,-.133]]}/>
@@ -97,11 +119,11 @@ function CatBag({mint=false}:{mint?:boolean}){
   return <group>
     {mint ? <Felt p={[0,0,0]} r={[.159,.142,.084]} c={fur}/> :
       <RoundedBox args={[.334,.221,.131]} radius={.063} smoothness={5} castShadow>
-        <meshPhysicalMaterial color={fur} roughness={.95} sheen={.5}/>
+        <Fabric color={fur} size={.75}/>
       </RoundedBox>}
     {sides.map(d=><group key={d}>
       <mesh position={[d*.117,.112,0]} rotation-z={-d*.455}>
-        <coneGeometry args={[.067,.123,16]}/><meshStandardMaterial color={fur}/>
+        <coneGeometry args={[.067,.123,16]}/><Fabric color={fur} size={.32}/>
       </mesh>
       {mint && <>
         <Felt p={[d*.121,.119,.036]} r={[.033,.046,.011]} c={blush} tilt={-d*.45}/>
@@ -137,21 +159,28 @@ function Tulle({layer}:{layer:number}){
     a.needsUpdate=true;g.computeVertexNormals();
     return g;
   },[layer]);
-  return <mesh geometry={panel} renderOrder={layer+1}>
-    <meshPhysicalMaterial color={layer?'#f2fbff':'#fffdf8'} transparent opacity={layer?.41:.57}
+  useEffect(()=>()=>panel.dispose(),[panel]);
+  const hem=useMemo(()=>Array.from({length:121},(_,i)=>{
+    const a=i*Math.PI/60,fold=Math.cos(14*a+layer*.8+.65);
+    const radius=.407+.044*layer+.036*fold;
+    return [Math.sin(a)*radius,.087-.066*layer+.021*fold,Math.cos(a)*radius] as Vec;
+  }),[layer]);
+  return <group>
+    <mesh geometry={panel} renderOrder={layer+5}>
+    <meshPhysicalMaterial color={layer?'#f2fbff':'#fffdf8'} alphaMap={textile('mesh')} transparent opacity={layer?.56:.71}
       roughness={.57} sheen={.87} sheenColor="#e6f8ff" side={DoubleSide} depthWrite={false}/>
-  </mesh>
+    </mesh>
+    <Cord points={hem} r={.0032} c="#faf8f4"/>
+  </group>
 }
 
 function Face({sun=false}:{sun?:boolean}){
 
   return <group>
-    {sun ? <SoftHair/> : <Felt p={[0,.03,-.07]} r={[.41,.406,.36]} c={hair}/>}
+    {sun ? <SoftHair/> : <Felt p={[0,.03,-.07]} r={[.41,.406,.36]} c={hair} finish="yarn"/>}
     <Felt p={[0,-.035,.04]} r={[.37,.34,.33]} c={skin}/>
     {sides.map(d=><group key={d}>
-      <mesh position={[d*.135,-.05,.348]}>
-        <sphereGeometry args={[.026,14,10]}/><meshStandardMaterial color="#0d0711" roughness={.17}/>
-      </mesh>
+      <SafetyBeadEye position={[d*.135,-.05,.348]} radius={.026}/>
       <Felt p={[d*.22,-.11,.296]} r={[.053,.025,.018]} c="#f69789"/>
       {!sun && <Felt p={[d*.32,-.30,-.142]} r={[.112,.574,.213]} tilt={d*.07} c={hair}/>}
     </group>)}
@@ -179,20 +208,20 @@ function Charis({toast}:{toast:Toast}){
   return <group position={[-3.08,.025,-.03]} rotation-y={.52} scale={.94}
     onClick={e=>{e.stopPropagation(); toast('CHARIS')}}>
     <RoundedBox args={[.78,.12,.69]} radius={.05} position={[0,.52,0]} castShadow>
-      <meshStandardMaterial color="#a04a29"/>
+      <Fabric color="#a04a29" finish="wood"/>
     </RoundedBox>
     {sides.map(d=><group key={d}>
       {sides.map(z=><Felt key={z} p={[d*.30,.265,z*.26]} r={[.052,.32,.052]} c="#793820"/>)}
       <Felt p={[d*.3,.88,-.29]} r={[.05,.44,.05]} c="#a04a29"/>
       <Felt p={[d*.15,.625,.26]} r={[.124,.125,.34]} c={hair}/>
-      <Felt p={[d*.156,.374,.49]} r={[.109,.29,.115]} c={ink}/>
-      <Felt p={[d*.156,.132,.556]} r={[.14,.118,.208]} c={hair}/>
-      <Felt p={[d*.30,.918,.091]} r={[.121,.292,.14]} c={ink} tilt={d*.21}/>
-      <Felt p={[d*.23,.807,.265]} r={[.107,.12,.196]} c={ink}/>
+      <Felt p={[d*.156,.374,.49]} r={[.109,.29,.115]} c={ink} finish="rib"/>
+      <Felt p={[d*.156,.132,.556]} r={[.14,.118,.208]} c={hair} finish="rib"/>
+      <Felt p={[d*.30,.918,.091]} r={[.121,.292,.14]} c={ink} finish="rib" tilt={d*.21}/>
+      <Felt p={[d*.23,.807,.265]} r={[.107,.12,.196]} c={ink} finish="rib"/>
     </group>)}
     <Felt p={[0,1.18,-.29]} r={[.36,.112,.063]} c="#a04a29"/>
-    <Felt p={[0,.926,.02]} r={[.334,.452,.273]} c={ink}/>
-    <Felt p={[0,1.23,-.055]} r={[.393,.18,.29]} c="#292936"/>
+    <Felt p={[0,.926,.02]} r={[.334,.452,.273]} c={ink} finish="rib"/>
+    <Felt p={[0,1.23,-.055]} r={[.393,.18,.29]} c="#292936" finish="rib"/>
     <Cord c="#af1025" r={.009} points={[[-.331,.528,.379],[-.36,.774,.34],[-.326,1.139,.216],[-.29,1.238,.04],[-.36,1.112,-.073],[-.441,.767,.063],[-.486,.537,.304]]}/>
     <group position={[-.42,.464,.35]} rotation={[0,-.15,.07]} scale={1.04}><CatBag/></group>
     <group ref={head} position={[0,1.562,.045]} rotation-x={.32}>
@@ -203,12 +232,12 @@ function Charis({toast}:{toast:Toast}){
       {sides.map(d=><group key={d} position={[d*.425,-.037,0]}>
         <Felt p={[0,0,0]} r={[.09,.211,.182]} c="#34313e"/>
         <RoundedBox position={[d*.061,0,0]} args={[.117,.35,.285]} radius={.057}>
-          <meshStandardMaterial color="#c4ccdb" metalness={.52} roughness={.35}/>
+          <meshStandardMaterial color="#d5dae3" metalness={.68} roughness={.29}/>
         </RoundedBox>
       </group>)}
     </group>
     <group position={[0,.944,.451]} rotation-x={-.43}>
-      <RoundedBox args={[.235,.386,.047]} radius={.021}><meshStandardMaterial color="#464654"/></RoundedBox>
+      <RoundedBox args={[.235,.386,.047]} radius={.021}><meshStandardMaterial color="#464654" metalness={.4} roughness={.34}/></RoundedBox>
       <Felt p={[.069,.137,.024]} r={[.029,.029,.012]} c={hair}/>
       <pointLight position={[0,.15,-.096]} distance={.85} color="#bccaff" intensity={.078}/>
     </group>
@@ -254,7 +283,7 @@ export function Elisa({toast,flying=false}:{toast:Toast;flying?:boolean}){
     </group>)}
     <Felt p={[0,.49,0]} r={[.246,.315,.196]} c={cream}/>
     <mesh position={[0,.292,0]} castShadow>
-      <cylinderGeometry args={[.195,.34,.37,48]}/><meshPhysicalMaterial color={cream} sheen={.9} sheenColor="#cfefff"/>
+      <cylinderGeometry args={[.195,.34,.37,48]}/><Fabric color={cream} finish="weave"/>
     </mesh>
     <Tulle layer={0}/><Tulle layer={1}/>
     <Felt p={[0,.577,.199]} r={[.031,.034,.014]} c={gold}/>

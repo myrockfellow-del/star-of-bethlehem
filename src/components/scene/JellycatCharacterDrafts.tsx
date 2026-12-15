@@ -186,7 +186,7 @@ function createTaperedTubeGeometry(
 }
 
 /** Authentic Jellycat glossy black safety-bead eye with subtle pinpoint catchlight */
-function SafetyBeadEye({
+export function SafetyBeadEye({
   position,
   radius = 0.02,
 }: {

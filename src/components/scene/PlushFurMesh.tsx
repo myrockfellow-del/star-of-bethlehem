@@ -1,3 +1,4 @@
+import { Pile, textile } from './Textiles';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
@@ -370,10 +371,12 @@ const NOISE_GLSL = /* glsl */ `
 /* Pass 1: Soft opaque velvet-wool core (writes depth cleanly & casts soft shadow) */
 const CORE_VERTEX_SHADER = /* glsl */ `
   varying vec3 vLocalPos;
+  varying vec2 vFabricUv;
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
 
   void main() {
+    vFabricUv = uv;
     vLocalPos = position;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorldPos = wp.xyz;
@@ -383,6 +386,7 @@ const CORE_VERTEX_SHADER = /* glsl */ `
 `;
 
 const CORE_FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uPile;
   uniform vec3 uRootColor;
   uniform vec3 uBaseColor;
   uniform vec3 uTipColor;
@@ -392,6 +396,7 @@ const CORE_FRAGMENT_SHADER = /* glsl */ `
   uniform float uCloudContrast;
 
   varying vec3 vLocalPos;
+  varying vec2 vFabricUv;
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
 
@@ -416,7 +421,8 @@ const CORE_FRAGMENT_SHADER = /* glsl */ `
     float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 1.9);
     vec3 sheen = uSheenColor * fresnel * uSheenStrength * 0.85;
 
-    vec3 finalColor = col * light + sheen;
+    float grain = texture2D(uPile, vFabricUv).r;
+    vec3 finalColor = (col * light + sheen) * (0.28 + 0.8 * grain);
     gl_FragColor = vec4(finalColor, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -540,6 +546,8 @@ export function PlushFurMesh({
 }: PlushFurMeshProps) {
   const instRef = useRef<THREE.InstancedMesh>(null);
   const shellCount = preset.shells;
+  const showPile = preset===FUR_PRESETS.creamSherpa || preset===FUR_PRESETS.santaWinePlush ||
+    preset===FUR_PRESETS.reindeerShaggy || preset===FUR_PRESETS.snowmanVelour;
 
   const instancedGeo = useMemo(() => {
     const g = geometry.clone();
@@ -562,6 +570,7 @@ export function PlushFurMesh({
       vertexShader: CORE_VERTEX_SHADER,
       fragmentShader: CORE_FRAGMENT_SHADER,
       uniforms: {
+        uPile: { value: textile("nap") },
         uRootColor: { value: new THREE.Color(preset.rootColor) },
         uBaseColor: { value: new THREE.Color(preset.baseColor) },
         uTipColor: { value: new THREE.Color(preset.tipColor) },
@@ -621,6 +630,9 @@ export function PlushFurMesh({
         receiveShadow={receiveShadow}
         renderOrder={1}
       />
+      {showPile && <Pile surface={geometry} color={preset.baseColor}
+        length={preset.furLength*1.3}
+        count={Math.min(11000,geometry.attributes.position.count*2)}/>}
       {/* Pass 2: Soft alpha-blended misty wool halo shells */}
       <instancedMesh
         ref={instRef}
