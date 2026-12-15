@@ -493,7 +493,7 @@ export function NorthPoleMailbox({
       {isCardOpen && hovered && (
         <Html position={[0, 1.48, 0]} center distanceFactor={8} style={{ pointerEvents: 'none' }}>
           <div className="animate-pop-bubble whitespace-nowrap rounded-full border border-[#FFD166]/70 bg-[#7B1E26]/95 px-3 py-1 text-xs font-bold text-[#FAF7F2] shadow-lg">
-            📮 點擊寫下聖誕願望
+            Make a wish
           </div>
         </Html>
       )}
@@ -515,7 +515,7 @@ export interface CottageConfig {
 export const COTTAGES: CottageConfig[] = [
   {
     id: 'gingerbread',
-    name: '薑餅可可屋',
+    name: 'Gingerbread House',
     position: [-2.95, 0.02, -1.75],
     rotationY: 0.42,
     wallPreset: FUR_PRESETS.feltGingerbread,
@@ -525,7 +525,7 @@ export const COTTAGES: CottageConfig[] = [
   },
   {
     id: 'workshop',
-    name: '北極紅磚工坊',
+    name: 'North Pole Workshop',
     position: [0, 0.02, -2.35],
     rotationY: 0,
     wallPreset: FUR_PRESETS.feltWorkshopRed,
@@ -535,7 +535,7 @@ export const COTTAGES: CottageConfig[] = [
   },
   {
     id: 'sage_cabin',
-    name: '鼠尾草綠小木屋',
+    name: 'Sage Cottage',
     position: [2.95, 0.02, -1.75],
     rotationY: -0.42,
     wallPreset: FUR_PRESETS.feltSageCabin,
@@ -770,8 +770,8 @@ export function FeltCottage({
         soundFX.playChime(next ? 4 : 1);
         onShowToast(
           next
-            ? `✨ ${config.name}亮起暖光，煙囪飄出小星星！`
-            : `🌙 ${config.name}悄悄關上窗燈，煙囪冒出晚安星光～`
+            ? config.name + " lights up!"
+            : "Good night, " + config.name + "!"
         );
       }}
       onPointerOver={() => {
@@ -985,7 +985,7 @@ export function VintageStreetLamp({
         setOn(next);
         soundFX.playChime(next ? 5 : 0);
         onShowToast(
-          next ? `🏮 復古路燈 #${index + 1} 點亮暖黃星火` : `🌙 復古路燈 #${index + 1} 暫時熄滅`
+          "Lamp " + (index+1) + (next ? " is on!" : " is off.")
         );
       }}
       onPointerOver={() => {
@@ -1086,7 +1086,7 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     sheenColor: '#FF9BA5',
     ribbonColor: '#F2CA5C',
     scale: 0.96,
-    easterEgg: '🎁 彩蛋小紙條：「願你今年收到的每份驚喜，都像剛出爐的薑餅一樣暖呼呼！」',
+    easterEgg: 'Warm wishes, fresh from the oven!',
   },
   {
     position: [1.35, 0.02, 2.42],
@@ -1095,7 +1095,7 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     sheenColor: '#9FF2E9',
     ribbonColor: '#FAF5EB',
     scale: 0.88,
-    easterEgg: '🎁 彩蛋小紙條：「別忘了抬頭點點天上的羊毛氈雲朵，會有驚喜飄雪喔！」',
+    easterEgg: 'Tap a cloud for extra snow.',
   },
   {
     position: [-2.42, 0.02, 0.55],
@@ -1104,7 +1104,7 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     sheenColor: '#FFE8A3',
     ribbonColor: '#7B1E26',
     scale: 0.84,
-    easterEgg: '🎁 彩蛋小紙條：「Merry Christmas！平安夜的伯利恆星光正為你閃耀 ✨」',
+    easterEgg: 'A star is shining for you.',
   },
   {
     position: [2.98, 0.02, 1.92],
@@ -1113,7 +1113,7 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     sheenColor: '#F59CE4',
     ribbonColor: '#FFD166',
     scale: 0.92,
-    easterEgg: '🎁 彩蛋小紙條：「試試點擊樹上的吊飾或搖樹按鈕，發掘大家的聖誕願望吧！」',
+    easterEgg: 'Tap an ornament to read a wish.',
   },
 ];
 

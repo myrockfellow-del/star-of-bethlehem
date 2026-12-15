@@ -8,16 +8,16 @@ export interface BlessingVerse {
  */
 export const BLESSING_VERSES: BlessingVerse[] = [
   {
-    text: '（預留經文 1：之後補上正式經文內容）',
-    ref: '（章節出處）',
+    text: 'Glory to God in the highest, and on earth peace, good will toward men.',
+    ref: 'Luke 2:14 · KJV',
   },
   {
-    text: '（預留經文 2：之後補上正式經文內容）',
-    ref: '（章節出處）',
+    text: 'The LORD bless thee, and keep thee.',
+    ref: 'Numbers 6:24 · KJV',
   },
   {
-    text: '（預留經文 3：之後補上正式經文內容）',
-    ref: '（章節出處）',
+    text: 'When they saw the star, they rejoiced with exceeding great joy.',
+    ref: 'Matthew 2:10 · KJV',
   },
 ];
 

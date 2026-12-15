@@ -9,7 +9,7 @@ interface PomPomSnowSystemProps {
   onShowToast: (msg: string) => void;
 }
 
-const SNOW_COUNT = 380;
+const SNOW_COUNT = 540;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -25,7 +25,7 @@ const vertexShader = /* glsl */ `
     vec3 pos = position;
 
     float distToBurst = length(pos.xz - uBurstCenter.xz);
-    float localBoost = 1.0 + uBurstStrength * smoothstep(3.6, 0.0, distToBurst) * 1.5;
+    float localBoost = 1.0 + uBurstStrength * (1.0 - smoothstep(0.0, 3.6, distToBurst)) * 1.5;
 
     float fallHeight = 9.5;
     pos.y = mod(pos.y - uTime * aSpeed * localBoost, fallHeight);
@@ -36,7 +36,7 @@ const vertexShader = /* glsl */ `
 
     // Fade smoothly near top spawn and right as flakes touch card floor
     float fadeBottom = smoothstep(0.1, 0.85, pos.y);
-    float fadeTop = smoothstep(9.5, 8.2, pos.y);
+    float fadeTop = 1.0 - smoothstep(8.2, 9.5, pos.y);
     vAlpha = fadeBottom * fadeTop * 0.84;
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
@@ -55,7 +55,7 @@ const fragmentShader = /* glsl */ `
     if (d > 0.5) discard;
 
     // Soft-edged cream-white felt pom-pom snowflakes
-    float softEdge = smoothstep(0.5, 0.12, d);
+    float softEdge = 1.0 - smoothstep(0.12, 0.5, d);
     vec3 creamColor = vec3(0.99, 0.975, 0.945);
     gl_FragColor = vec4(creamColor, softEdge * vAlpha);
   }
@@ -63,7 +63,7 @@ const fragmentShader = /* glsl */ `
 
 const CLOUDS: Array<{ id: number; pos: [number, number, number]; scale: number }> = [
   { id: 0, pos: [-3.15, 5.25, -1.35], scale: 0.92 },
-  { id: 1, pos: [0.1, 5.75, -2.05], scale: 1.05 },
+  { id: 1, pos: [1.35, 5.66, -2.05], scale: 1.05 },
   { id: 2, pos: [3.15, 5.18, -1.25], scale: 0.9 },
 ];
 
@@ -149,20 +149,20 @@ export function PomPomSnowSystem({
     const speeds = new Float32Array(SNOW_COUNT);
 
     for (let i = 0; i < SNOW_COUNT; i++) {
-      const layer = i % 3;
+      const layer = i % 12;
       positions[i * 3] = (Math.random() - 0.5) * 14.5;
       positions[i * 3 + 1] = Math.random() * 9.5;
       positions[i * 3 + 2] =
         layer === 0
           ? 2.2 + Math.random() * 3.0 // front delicate flakes
-          : layer === 1
-            ? -2.2 + Math.random() * 4.4 // mid stage
+          : layer < 9
+            ? -2.37 + Math.random() * 1.52 // behind tree, inside arch
             : -6.5 + Math.random() * 4.2; // background
 
       sizes[i] =
         layer === 0
           ? 6.5 + Math.random() * 4.0
-          : layer === 1
+          : layer < 9
             ? 5.5 + Math.random() * 3.5
             : 4.0 + Math.random() * 2.5;
 
@@ -243,7 +243,7 @@ export function PomPomSnowSystem({
               burstStrengthRef.current = 1.6;
               cloudBounceRefs.current[idx] = 1.3;
               soundFX.playSnowFlurry();
-              onShowToast('☁️ 輕輕拍了拍羊毛氈雲朵，天空灑下一場軟綿綿的小大雪！');
+              onShowToast('Let it snow!');
             }}
             onPointerOver={() => {
               document.body.style.cursor = 'pointer';

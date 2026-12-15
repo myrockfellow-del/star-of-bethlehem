@@ -41,10 +41,10 @@ export function BethlehemLogo({ compact = false }: BethlehemLogoProps) {
               compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
             }`}
           >
-            一頁星光
+            The Wishing Tree
           </h1>
           <span className="hidden text-xs font-bold text-[#FFD166]/90 sm:inline">
-            · 伯利恆的冬日摺頁
+            · Christmas 2026
           </span>
         </div>
         <div className="mt-0.5 flex items-baseline gap-1.5">

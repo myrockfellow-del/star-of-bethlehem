@@ -321,11 +321,11 @@ export function getCardCoverTextures(): {
 
     c.font = '900 78px "Zen Maru Gothic", "Microsoft JhengHei", sans-serif';
     c.fillStyle = col('#E8C55C', '#f2f2f2', '#323232');
-    c.fillText('一頁星光', w / 2, 392);
+    c.fillText('The Wishing Tree', w / 2, 392);
 
     c.font = '700 40px "Zen Maru Gothic", "Microsoft JhengHei", sans-serif';
     c.fillStyle = col('#F5DC90', '#e4e4e4', '#3b3b3b');
-    c.fillText('伯利恆的冬日摺頁', w / 2, 468);
+    c.fillText('Star of Bethlehem', w / 2, 468);
 
     c.font = '700 38px "Fredoka", sans-serif';
     c.fillStyle = col('#E8C55C', '#ececec', '#343434');
@@ -337,7 +337,7 @@ export function getCardCoverTextures(): {
 
     c.font = '700 24px "Zen Maru Gothic", sans-serif';
     c.fillStyle = col('#E8C55C', '#c8c8c8', '#4a4a4a');
-    c.fillText('向下滾動 · 翻開立體聖誕星夜', w / 2, 875);
+    c.fillText('Scroll to unfold', w / 2, 875);
   });
 
   const colorTex = new THREE.CanvasTexture(colorCanvas);

@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PALETTE,
-  TREE_CENTER,
+  TREE_CENTER, TREE_ORNAMENT_SLOTS,
 } from '../../constants/palette';
 import { FUR_PRESETS, PlushFurMesh } from './PlushFurMesh';
 
@@ -11,6 +11,7 @@ export interface RockefellerPlushTreeProps {
   openProgressRef: React.MutableRefObject<number>;
   celebrateUntilRef: React.MutableRefObject<number>;
   shakeSignal: number;
+  deliverySlot?: number;
   position?: [number, number, number];
   scale?: number;
   children?: ReactNode;
@@ -228,12 +229,15 @@ const ROCKEFELLER_LIGHTS_FRAGMENT = /* glsl */ `
 export function RockefellerPlushTree({
   openProgressRef,
   celebrateUntilRef,
-  shakeSignal,
+  shakeSignal, deliverySlot,
   position = TREE_CENTER,
   scale = 1,
   children,
 }: RockefellerPlushTreeProps) {
   const treeGroupRef = useRef<THREE.Group>(null);
+  const hop = useRef({ wait: 2.2, elapsed: -1 });
+  const reducedMotion = useMemo(() => typeof window !== 'undefined'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)') : null, []);
   const starGroupRef = useRef<THREE.Group>(null);
   const beamRef = useRef<THREE.Mesh>(null);
   const shakeEnergyRef = useRef(0);
@@ -521,7 +525,11 @@ export function RockefellerPlushTree({
       const shakeX = Math.cos(t * 27) * 0.07 * shakeEnergyRef.current;
       const musicBoxRot = openP > 0.85 ? Math.sin(t * 0.28) * 0.16 : 0;
 
-      treeGroupRef.current.rotation.y = musicBoxRot;
+      const slot = deliverySlot === undefined ? null : TREE_ORNAMENT_SLOTS[deliverySlot];
+      const yaw = slot ? -Math.atan2(slot.position[0],slot.position[2]) : musicBoxRot;
+      treeGroupRef.current.rotation.y = THREE.MathUtils.damp(
+        treeGroupRef.current.rotation.y,yaw,slot?5:1.65,delta);
+
       treeGroupRef.current.rotation.z = shakeZ;
       treeGroupRef.current.rotation.x = shakeX;
     }
@@ -540,12 +548,28 @@ export function RockefellerPlushTree({
     lightsMaterial.uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
 
     if (starGroupRef.current) {
-      const starScale =
-        1 +
-        Math.sin(t * 2.4) * 0.045 +
-        (isCelebrating ? 0.18 + Math.sin(t * 10) * 0.06 : 0);
-      starGroupRef.current.scale.setScalar(starScale);
-      starGroupRef.current.rotation.y = Math.sin(t * 0.85) * 0.22;
+      const state = hop.current;
+      const star = starGroupRef.current;
+      if (openP < 0.98 || reducedMotion?.matches) {
+        state.wait = 2.2;
+        state.elapsed = -1;
+      } else if (state.elapsed < 0) {
+        if (!isCelebrating && (state.wait -= dt) <= 0) state.elapsed = 0;
+      } else {
+        state.elapsed += dt;
+        if (state.elapsed >= 1.08) {
+          state.elapsed = -1;
+          state.wait = 4.5 + Math.random() * 4;
+        }
+      }
+      const u = Math.max(0, state.elapsed / 1.08);
+      const spring = Math.sin(Math.PI * u) ** 2;
+      star.position.y = 4.32 + 0.31 * spring;
+      star.rotation.z = 2 * Math.PI * THREE.MathUtils.smootherstep(u, 0, 1);
+      star.rotation.y = reducedMotion?.matches ? 0 : Math.sin(t * 0.85) * 0.22;
+      star.scale.setScalar(1 + 0.065 * spring +
+        (reducedMotion?.matches ? 0 : Math.sin(t * 2.4) * 0.035) +
+        (isCelebrating ? 0.18 + Math.sin(t * 10) * 0.06 : 0));
     }
 
     if (beamRef.current) {

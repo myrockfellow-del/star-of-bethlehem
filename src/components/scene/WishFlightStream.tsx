@@ -1,127 +1,55 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import {
-  MAILBOX_POSITION,
-  PALETTE,
-  TREE_CENTER,
-  TREE_ORNAMENT_SLOTS,
-} from '../../constants/palette';
+import { TREE_CENTER, TREE_ORNAMENT_SLOTS } from '../../constants/palette';
 import type { FlightEvent } from '../../types/wish';
+import { Elisa } from './Sisters';
+import { OrnamentBody } from './TreeWishOrnaments';
 
-interface WishFlightStreamProps {
+interface Props {
   activeFlight: FlightEvent | null;
   onFlightComplete: (flight: FlightEvent) => void;
 }
 
-const FLIGHT_DURATION = 1.65; // seconds
-const TRAIL_COUNT = 14;
-
-/**
- * Glowing Champagne-Gold (#FFD166) shooting star stream that launches out of the
- * North Pole Mailbox, arcs gracefully through the winter night, and lands precisely
- * on the target ornament's golden spiral slotIndex on the Christmas tree.
- */
-export function WishFlightStream({
-  activeFlight,
-  onFlightComplete,
-}: WishFlightStreamProps) {
-  const headRef = useRef<THREE.Mesh>(null);
-  const trailRefs = useRef<Array<THREE.Mesh | null>>([]);
-  const completedIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!activeFlight) {
-      completedIdRef.current = null;
-    }
-  }, [activeFlight]);
-
-  const curve = useMemo(() => {
-    if (!activeFlight) return null;
-    const slot = TREE_ORNAMENT_SLOTS[activeFlight.slotIndex] ?? TREE_ORNAMENT_SLOTS[0];
-    const start = new THREE.Vector3(
-      MAILBOX_POSITION[0],
-      MAILBOX_POSITION[1] + 1.05,
-      MAILBOX_POSITION[2]
-    );
-    const end = new THREE.Vector3(
-      TREE_CENTER[0] + slot.position[0],
-      TREE_CENTER[1] + slot.position[1],
-      TREE_CENTER[2] + slot.position[2]
-    );
-    const mid = new THREE.Vector3(
-      (start.x + end.x) * 0.5 - 0.55,
-      Math.max(start.y, end.y) + 1.95,
-      (start.z + end.z) * 0.5 + 1.15
-    );
-    return new THREE.QuadraticBezierCurve3(start, mid, end);
-  }, [activeFlight]);
-
-  useFrame(() => {
-    if (!activeFlight || !curve) return;
-    const elapsed = (performance.now() - activeFlight.startedAt) / 1000;
-    const rawT = THREE.MathUtils.clamp(elapsed / FLIGHT_DURATION, 0, 1);
-    // Smooth ease-in-out
-    const easedT =
-      rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
-
-    if (headRef.current) {
-      const pos = curve.getPoint(easedT);
-      headRef.current.position.copy(pos);
-      const pulse = 1 + Math.sin(elapsed * 24) * 0.2;
-      headRef.current.scale.setScalar(pulse);
-    }
-
-    for (let i = 0; i < TRAIL_COUNT; i++) {
-      const mesh = trailRefs.current[i];
-      if (!mesh) continue;
-      const lag = (i + 1) * 0.032;
-      const trailT = Math.max(0, easedT - lag);
-      const pt = curve.getPoint(trailT);
-      mesh.position.copy(pt);
-      const fade = Math.max(0.01, (1 - i / TRAIL_COUNT) * (rawT > 0.02 ? 1 : 0));
-      mesh.scale.setScalar(fade * 0.85);
-    }
-
-    if (rawT >= 1 && completedIdRef.current !== activeFlight.id) {
-      completedIdRef.current = activeFlight.id;
+export function WishFlightStream({activeFlight,onFlightComplete}:Props) {
+  const courier=useRef<THREE.Group>(null);
+  const gift=useRef<THREE.Group>(null);
+  const finished=useRef('');
+  const reduced=useMemo(()=>window.matchMedia('(prefers-reduced-motion: reduce)'),[]);
+  useFrame(()=>{
+    if(!activeFlight || !courier.current || !gift.current || finished.current===activeFlight.id) return;
+    const seconds=(performance.now()-activeFlight.startedAt)/1000;
+    const [x,y,z]=TREE_ORNAMENT_SLOTS[activeFlight.slotIndex].position;
+    // Tree turns the destination to the front. The cord meets her left mitten.
+    const front=TREE_CENTER[2]+Math.hypot(x,z);
+    const approach=THREE.MathUtils.smootherstep(seconds,0,2.45);
+    const lift=Math.sin(approach*Math.PI);
+    const exit=THREE.MathUtils.smootherstep(seconds,2.97,4.35);
+    const anchor=gift.current.position;
+    anchor.set(5.8*(1-approach),THREE.MathUtils.lerp(2.66,y,approach)+.87*lift,
+      front+(2.55-front)*(1-approach)+.58*lift);
+    gift.current.rotation.z=lift*.18*Math.sin(seconds*6);
+    courier.current.position.set(anchor.x+.43+exit*4.9,anchor.y-.26+exit*2.75,
+      anchor.z+.04+exit*.92);
+    courier.current.rotation.z=.21*lift-.53*exit;
+    courier.current.scale.setScalar(1-exit);
+    courier.current.visible=!reduced.matches;
+    gift.current.visible=!reduced.matches;
+    if(seconds>=4.35 || reduced.matches){
+      finished.current=activeFlight.id;
       onFlightComplete(activeFlight);
     }
   });
-
-  if (!activeFlight || !curve) return null;
-
-  return (
-    <group>
-      {/* Glowing golden core orb */}
-      <mesh ref={headRef}>
-        <octahedronGeometry args={[0.16, 1]} />
-        <meshStandardMaterial
-          color="#FFF3C4"
-          emissive={PALETTE.bethlehemGold}
-          emissiveIntensity={2.6}
-          toneMapped={false}
-        />
-        <pointLight color={PALETTE.bethlehemGold} intensity={3.2} distance={5} />
+  if(!activeFlight) return null;
+  return <>
+    <group ref={courier}><Elisa flying toast={()=>{}}/></group>
+    <group ref={gift}>
+      <OrnamentBody type={activeFlight.wish.ornamentType}/>
+      <mesh position={[0,.19,0]}>
+        <cylinderGeometry args={[.009,.009,.14,8]}/>
+        <meshStandardMaterial color="#f8c853"/>
       </mesh>
-
-      {/* Sparkle stardust tail */}
-      {Array.from({ length: TRAIL_COUNT }).map((_, i) => (
-        <mesh
-          key={i}
-          ref={(el) => {
-            trailRefs.current[i] = el;
-          }}
-        >
-          <sphereGeometry args={[0.075, 8, 8]} />
-          <meshBasicMaterial
-            color={i % 2 === 0 ? PALETTE.bethlehemGold : '#FFF6DA'}
-            transparent
-            opacity={0.85}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
+      <pointLight color="#ffcf72" intensity={.36} distance={1.25}/>
     </group>
-  );
+  </>;
 }

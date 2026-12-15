@@ -17,7 +17,7 @@ interface TreeWishOrnamentsProps {
 }
 
 /** Five Jellycat felt beady-eye ornament 3D miniatures */
-function OrnamentBody({ type }: { type: OrnamentType }) {
+export function OrnamentBody({ type }: { type: OrnamentType }) {
   switch (type) {
     case 'gingerbread':
       return (
@@ -356,7 +356,7 @@ function SingleTreeOrnament({
             className="animate-pop-bubble group flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FFD166]/80 bg-[#FAF7F2]/95 px-3 py-1.5 text-xs font-bold text-[#2B2118] shadow-[0_8px_24px_rgba(10,17,40,0.45)] transition-transform hover:scale-105"
           >
             <span className="text-[#E63946]">✨</span>
-            <span>{wish.author} 的願望</span>
+            <span>A wish from {wish.author}</span>
           </button>
         </Html>
       )}

@@ -12,8 +12,7 @@ import {
 } from 'lucide-react';
 import { ChristmasScene } from './components/scene/ChristmasScene';
 import { BethlehemLogo } from './components/ui/BethlehemLogo';
-import { WishComposerModal } from './components/ui/WishComposerModal';
-import { ParchmentReaderModal } from './components/ui/ParchmentReaderModal';
+import { WishCard } from './components/ui/WishComposerModal';
 import { BlessingModal } from './components/ui/BlessingModal';
 import {
   pickRandomBlessingVerse,
@@ -37,9 +36,10 @@ export function App() {
   const [scrollPct, setScrollPct] = useState(0);
   const [isCardOpen, setIsCardOpen] = useState(false);
 
-  const [wishes, setWishes] = useState<WishItem[]>(() =>
-    wishRepository.getAllWishes()
-  );
+  const [wishes, setWishes] = useState<WishItem[]>([]);
+  const [offline,setOffline] = useState(false);
+  const [elisa,setElisa] = useState(false);
+  const [unlocked,setUnlocked] = useState(false);
   const [highlightedWishId, setHighlightedWishId] = useState<string | null>(
     null
   );
@@ -84,6 +84,37 @@ export function App() {
       setToast(null);
     }, 3400);
   }, []);
+
+  useEffect(() => {
+    if (isModalOpen || activeFlight) return;
+    let cancelled = false;
+    let timer: number;
+    async function refresh() {
+      try {
+        const next = await wishRepository.getAllWishes();
+        if (!cancelled) {
+          setWishes(prev => prev[0]?.id === next[0]?.id ? prev : next);
+          setOffline(false);
+        }
+      } catch { if (!cancelled) setOffline(true) }
+      if (!cancelled) timer = window.setTimeout(refresh, 7000);
+    }
+    void refresh();
+    return () => { cancelled = true; window.clearTimeout(timer) };
+  }, [isModalOpen, activeFlight]);
+
+  useEffect(() => {
+    if (!unlocked || isModalOpen || !isCardOpen || activeFlight || elisa ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = window.setTimeout(() => setElisa(true), 12000 + Math.random()*24000);
+    return () => window.clearTimeout(timer);
+  }, [unlocked,isModalOpen,isCardOpen,activeFlight,elisa]);
+  useEffect(() => {
+    if (!elisa) return;
+    if(isModalOpen || activeFlight || !isCardOpen) { setElisa(false); return }
+    const timer = window.setTimeout(() => setElisa(false), 4400);
+    return () => window.clearTimeout(timer);
+  },[elisa,isModalOpen,activeFlight,isCardOpen]);
 
   // GSAP ScrollTrigger binding: Scroll 0% -> 100% smoothly unfolds the pop-up card
   useEffect(() => {
@@ -156,8 +187,9 @@ export function App() {
     if (next) soundFX.playChime(3);
   };
 
-  const handleCreateWish = (input: CreateWishInput) => {
-    const result = wishRepository.addWish(input);
+  const handleCreateWish = async (input: CreateWishInput) => {
+    const result = await wishRepository.addWish(input);
+    setOffline(false);
     setWishes(result.allWishes);
     setWishComposerOpen(false);
 
@@ -175,11 +207,7 @@ export function App() {
       startedAt: performance.now(),
     });
 
-    showToast(
-      result.replacedWish
-        ? `✨ 「${result.newWish.author}」的願望正飛上樹！最舊吊飾已化作星塵珍藏進願望庫～`
-        : `✨ 「${result.newWish.author}」的願望正乘著流光飛上聖誕樹！`
-    );
+    showToast('ELISA is bringing your wish!');
   };
 
   const handleFlightComplete = useCallback((flight: FlightEvent) => {
@@ -189,29 +217,22 @@ export function App() {
     celebrateUntilRef.current = performance.now() + 5200;
     soundFX.playWishLanded();
 
-    // Pop up Santa's Post-Wish Blessing Modal right after star beam blooms
-    window.setTimeout(() => {
-      setBlessingState({
-        open: true,
-        author: flight.wish.author,
-        verse: pickRandomBlessingVerse(),
-      });
-    }, 900);
+    setUnlocked(true);
+    setBlessingState({open:true,author:flight.wish.author,verse:pickRandomBlessingVerse()});
   }, []);
 
   const handleShakeTree = () => {
-    const shuffled = wishRepository.shuffleTreeWishes();
-    setWishes(shuffled);
     setShakeSignal((c) => c + 1);
     celebrateUntilRef.current = performance.now() + 2400;
     soundFX.playHappyJingle();
-    showToast('🎄 搖了搖絨毛聖誕樹！已從願望庫隨機抽換一批毛氈吊飾～');
+    showToast('A little more sparkle!');
   };
 
   return (
     <div className="relative min-h-screen w-full">
       {/* ===== 3D WEBGL POP-UP CARD CANVAS ===== */}
       <ChristmasScene
+        elisa={elisa}
         openProgressRef={openProgressRef}
         isCardOpen={isCardOpen}
         treeWishes={treeWishes}
@@ -223,8 +244,8 @@ export function App() {
         santaWaveSignal={santaWaveSignal}
         mailboxChompSignal={mailboxChompSignal}
         celebrateUntilRef={celebrateUntilRef}
-        onSelectWish={(wish) => setSelectedWishId(wish.id)}
-        onOpenWishModal={() => setWishComposerOpen(true)}
+        onSelectWish={(wish) => {if(!activeFlight && !isModalOpen) setSelectedWishId(wish.id)}}
+        onOpenWishModal={() => {if(isCardOpen && !activeFlight && !isModalOpen) setWishComposerOpen(true)}}
         onFlightComplete={handleFlightComplete}
         onShowToast={showToast}
       />
@@ -238,23 +259,23 @@ export function App() {
 
       {/* ===== FIXED TOP HUD: Woven Toy-Tag Logo & Controls ===== */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between p-4 sm:p-6">
-        <BethlehemLogo compact={isCardOpen} />
+        {isCardOpen ? <BethlehemLogo compact /> : <span />}
 
         <div className="pointer-events-auto flex items-center gap-2">
           {isCardOpen && (
             <button
               type="button"
-              onClick={scrollToCloseCard}
+              aria-label="Close card" onClick={scrollToCloseCard}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E5C158]/45 bg-[#0A1128]/70 px-3.5 py-2 text-xs font-bold text-[#FAF7F2] backdrop-blur-md transition hover:border-[#FFD166] hover:bg-[#1C2541]/85"
             >
               <RotateCcw className="h-3.5 w-3.5 text-[#FFD166]" />
-              <span className="hidden sm:inline">闔上封面</span>
+              <span className="hidden sm:inline">Close card</span>
             </button>
           )}
           <button
             type="button"
             onClick={handleToggleSound}
-            aria-label={soundEnabled ? '關閉音效' : '開啟音效'}
+            aria-label={soundEnabled ? 'Mute sound' : 'Enable sound'}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#E5C158]/45 bg-[#0A1128]/70 text-[#FFD166] backdrop-blur-md transition hover:border-[#FFD166] hover:bg-[#1C2541]/85"
           >
             {soundEnabled ? (
@@ -276,12 +297,12 @@ export function App() {
               className="animate-float-slow inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#FFD166]/80 bg-[#E63946] px-6 py-3 text-sm font-bold text-[#FAF7F2] shadow-[0_12px_32px_rgba(230,57,70,0.45)] transition hover:scale-105 hover:bg-[#D62E3B]"
             >
               <Sparkles className="h-4 w-4 text-[#FFD166]" />
-              展開立體聖誕賀卡
+              Open the card
             </button>
 
             <div className="flex items-center gap-1.5 rounded-full bg-[#0A1128]/65 px-3.5 py-1.5 text-xs font-bold text-[#F3EDE2]/85 backdrop-blur-md">
               <ChevronDown className="h-3.5 w-3.5 animate-bounce text-[#FFD166]" />
-              <span>向下滾動翻開摺頁（{scrollPct}%）</span>
+              <span>Scroll to unfold · {scrollPct}%</span>
             </div>
           </div>
         </div>
@@ -290,7 +311,7 @@ export function App() {
       {/* ===== INTERACTIVE VILLAGE HUD (Visible once card is fully opened) ===== */}
       {isCardOpen && (
         <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex flex-col items-center gap-2.5 px-4">
-          {/* Interactive Toast Feedback */}
+           {offline && <p role="status" className="rounded bg-black/70 p-2 text-white">Tree offline. Reconnecting…</p>}
           {toast && (
             <div className="animate-pop-bubble max-w-md rounded-2xl border border-[#FFD166]/65 bg-[#0A1128]/88 px-4 py-2 text-center text-xs font-bold text-[#FAF7F2] shadow-xl backdrop-blur-md">
               {toast}
@@ -299,13 +320,14 @@ export function App() {
 
           {/* Subtle drag/tap hint */}
           <p className="hidden rounded-full bg-[#0A1128]/55 px-3.5 py-1 text-[11px] font-medium text-[#F3EDE2]/80 backdrop-blur-sm sm:block">
-            拖曳旋轉視角 · 點擊郵筒寫願望 · 輕觸 Santa、麋鹿、雪人、路燈、禮物盒與雲朵都有彩蛋 ✨
+            Drag to turn · Tap an ornament to read a wish
           </p>
 
           {/* Bottom Action Pill Bar */}
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 rounded-full border border-[#E5C158]/40 bg-[#0A1128]/78 p-2 shadow-[0_16px_40px_rgba(5,9,24,0.65)] backdrop-blur-md">
             <button
               type="button"
+              disabled={!!activeFlight}
               onClick={() => {
                 soundFX.playChime(3);
                 setWishComposerOpen(true);
@@ -313,11 +335,12 @@ export function App() {
               className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#E63946] px-5 py-2.5 text-xs font-bold text-[#FAF7F2] shadow-[0_6px_18px_rgba(230,57,70,0.45)] transition hover:scale-[1.03] hover:bg-[#D62E3B] sm:text-sm"
             >
               <Mail className="h-4 w-4 text-[#FFD166]" />
-              寫下聖誕願望
+              Make a wish
             </button>
 
             <button
               type="button"
+              disabled={!!activeFlight || !wishes.length}
               onClick={() => {
                 soundFX.playChime(1);
                 if (wishes[0]) setSelectedWishId(wishes[0].id);
@@ -325,35 +348,29 @@ export function App() {
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E5C158]/40 bg-[#1C2541]/85 px-4 py-2.5 text-xs font-bold text-[#FAF7F2] transition hover:border-[#FFD166] hover:bg-[#263358]"
             >
               <BookOpen className="h-3.5 w-3.5 text-[#FFD166]" />
-              翻閱願望牆 ({wishes.length}/{MAX_STORED_WISHES})
+              Wishes ({wishes.length}/{MAX_STORED_WISHES})
             </button>
 
             <button
               type="button"
-              onClick={handleShakeTree}
+              disabled={!!activeFlight} onClick={handleShakeTree}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#7EB09B]/45 bg-[#1F4538]/85 px-4 py-2.5 text-xs font-bold text-[#FAF7F2] transition hover:border-[#FFD166] hover:bg-[#2B5949]"
             >
               <Sparkles className="h-3.5 w-3.5 text-[#FFD166]" />
-              搖樹換一批吊飾
+              Shake the tree
             </button>
           </div>
         </div>
       )}
 
       {/* ===== 2D MODALS ===== */}
-      <WishComposerModal
-        open={wishComposerOpen}
-        onClose={() => setWishComposerOpen(false)}
+      {(wishComposerOpen || selectedWish) && <WishCard wish={selectedWish}
+        onClose={() => {setWishComposerOpen(false); setSelectedWishId(null)}}
         onSubmit={handleCreateWish}
-      />
-
-      <ParchmentReaderModal
-        wishes={wishes}
-        selectedWishId={selectedWishId}
-        onSelectWishId={(id) => setSelectedWishId(id)}
-        onClose={() => setSelectedWishId(null)}
-        onOpenCompose={() => setWishComposerOpen(true)}
-      />
+        step={dir => {
+          const index = wishes.findIndex(w => w.id === selectedWishId);
+          setSelectedWishId(wishes[(index+dir+wishes.length)%wishes.length].id);
+        }}/>}
 
       <BlessingModal
         open={blessingState.open}

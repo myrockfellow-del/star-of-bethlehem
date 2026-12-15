@@ -24,7 +24,7 @@ export function BlessingModal({
   if (!open || !verse) return null;
 
   const handleCopy = async () => {
-    const shareText = `Merry Christmas！聖誕快樂，${author} ✨\n${verse.text} — ${verse.ref}\n《一頁星光：伯利恆的冬日摺頁》`;
+    const shareText = "Merry Christmas, " + author + "!\n" + verse.text + " — " + verse.ref;
     try {
       await navigator.clipboard.writeText(shareText);
       setCopied(true);
@@ -54,11 +54,11 @@ export function BlessingModal({
 
         {/* Fixed Title per Section 6 */}
         <h2 className="font-zh mt-1.5 text-xl font-black text-[#2B2118] sm:text-2xl">
-          Merry Christmas！聖誕快樂，{author} ✨
+          Merry Christmas, {author}!
         </h2>
 
         <p className="mt-1.5 text-xs font-medium text-[#2B2118]/70">
-          你的毛氈吊飾已經乘著星光掛上聖誕樹囉，這是 Santa 送給你的冬日祝福：
+          Your wish is on the tree. Here is a blessing for you.
         </p>
 
         {/* Random Bible Verse Card */}
@@ -81,12 +81,12 @@ export function BlessingModal({
             {copied ? (
               <>
                 <Check className="h-4 w-4 text-[#1F4538]" />
-                已複製祝福！
+                Copied!
               </>
             ) : (
               <>
                 <Copy className="h-4 w-4" />
-                複製這句祝福
+                Copy blessing
               </>
             )}
           </button>
@@ -96,7 +96,7 @@ export function BlessingModal({
             onClick={onClose}
             className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#E63946] px-5 py-2.5 text-xs font-bold text-[#FAF7F2] shadow-[0_8px_20px_rgba(230,57,70,0.38)] transition hover:scale-[1.02] hover:bg-[#D62E3B]"
           >
-            收下祝福，看看樹上的吊飾
+            Back to the tree
           </button>
         </div>
       </div>

@@ -516,7 +516,7 @@ export function SphericalMochiSanta({
         e.stopPropagation();
         waveEnergyRef.current = 1.7;
         soundFX.playHappyJingle();
-        onShowToast?.('🎅 毛茸茸圓球 Santa 開心地揮揮小短手，捲毛白球跟著晃動！');
+        onShowToast?.('Santa waves hello!');
       }}
       onPointerOver={() => {
         document.body.style.cursor = 'pointer';
@@ -873,7 +873,7 @@ export function ShaggyDangleReindeer({
     bounceEnergyRef.current = 1.4;
     setNoseBright(true);
     soundFX.playDing();
-    onShowToast?.('🦌 叮！長毛小麋鹿的紅鼻子發亮了，大鹿角與軟趴趴黑蹄開心搖晃～');
+    onShowToast?.('A little more glow for the sleigh ride!');
     window.setTimeout(() => setNoseBright(false), 1600);
   };
 
@@ -1195,7 +1195,7 @@ export function MinimalistBowtieSnowman({
         e.stopPropagation();
         spinEnergyRef.current = 1.3;
         soundFX.playHappyJingle();
-        onShowToast?.('⛄ 毛茸茸黑領結胖雪人像不倒翁一樣開心地轉了好幾圈！');
+        onShowToast?.('Ten out of ten for that spin!');
       }}
       onPointerOver={() => {
         document.body.style.cursor = 'pointer';

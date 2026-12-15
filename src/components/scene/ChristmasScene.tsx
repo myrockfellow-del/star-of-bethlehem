@@ -1,3 +1,4 @@
+import { Sisters } from './Sisters';
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls, Stars } from '@react-three/drei';
@@ -15,6 +16,7 @@ import { WishFlightStream } from './WishFlightStream';
 import { PomPomSnowSystem } from './PomPomSnowSystem';
 
 export interface ChristmasSceneProps {
+  elisa: boolean;
   openProgressRef: React.MutableRefObject<number>;
   isCardOpen: boolean;
   treeWishes: WishItem[];
@@ -84,7 +86,9 @@ function CameraRig({
   selectedWish: WishItem | null;
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  const fit = Math.max(1, 1.28 * size.height / size.width);
+  useEffect(() => { hasUnlockedRef.current = false }, [fit]);
   const hasUnlockedRef = useRef(false);
   const targetLook = useRef(new THREE.Vector3(0, 0.12, 0));
   const targetCamPos = useRef(new THREE.Vector3(0, 0.15, 11.4));
@@ -118,7 +122,7 @@ function CameraRig({
       targetCamPos.current.set(
         THREE.MathUtils.lerp(0, 0.12, ease),
         THREE.MathUtils.lerp(0.15, 4.55, ease) + midArcY,
-        THREE.MathUtils.lerp(11.3, 11.1, ease) + midArcZ
+        THREE.MathUtils.lerp(13.2, 11.1, ease) * fit + midArcZ
       );
       targetLook.current.set(
         0,
@@ -140,6 +144,7 @@ function CameraRig({
     // One-time gentle settle upon unlocking OrbitControls
     if (!hasUnlockedRef.current) {
       hasUnlockedRef.current = true;
+      camera.position.set(.12, 1.92 + 2.63*fit, 11.1*fit);
       if (controlsRef.current) {
         controlsRef.current.target.set(0, 1.92, -0.15);
         controlsRef.current.update();
@@ -160,7 +165,7 @@ function CameraRig({
       dampingFactor={0.07}
       enablePan={false}
       minDistance={5.2}
-      maxDistance={13.5}
+      maxDistance={15*fit}
       minPolarAngle={Math.PI * 0.16}
       maxPolarAngle={Math.PI * 0.47}
       minAzimuthAngle={-Math.PI * 0.44}
@@ -224,10 +229,10 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         </Environment>
 
         {/* Balanced Warm + Moonlit Lighting (prevents oatmeal paper overexposure) */}
-        <hemisphereLight args={['#8CA8D8', '#2A1D1B', 0.62]} />
+        <hemisphereLight args={['#B9D8FF', '#735344', 0.86]} />
         <directionalLight
           position={[5.5, 9.2, 6.8]}
-          intensity={1.25}
+          intensity={1.65}
           color="#FFF3DF"
           castShadow
           shadow-mapSize-width={2048}
@@ -243,8 +248,8 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         {/* Soft cool fill from left/back */}
         <directionalLight
           position={[-6, 4.5, -4]}
-          intensity={0.45}
-          color="#8EB4E6"
+          intensity={0.93}
+          color="#9CCAFF"
         />
 
         {/* Luxury Pop-Up Card & Complete 3D Village */}
@@ -253,6 +258,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             openProgressRef={props.openProgressRef}
             celebrateUntilRef={props.celebrateUntilRef}
             shakeSignal={props.shakeSignal}
+            deliverySlot={props.activeFlight?.slotIndex}
           >
             <TreeWishOrnaments
               treeWishes={props.treeWishes}
@@ -264,6 +270,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             />
           </RockefellerPlushTree>
 
+          <Sisters elisa={props.elisa} toast={props.onShowToast} />
           <JellycatCharacters
             santaWaveSignal={props.santaWaveSignal}
             onShowToast={props.onShowToast}

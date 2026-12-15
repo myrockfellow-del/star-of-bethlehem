@@ -1,9 +1,11 @@
+/// <reference types="vite/client" />
 import { useMemo, useRef, type ReactNode } from 'react';
+import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PALETTE } from '../../constants/palette';
 import {
-  getCardCoverTextures,
+
   getCardInteriorBackdropTexture,
   getRinkColorMap,
   getRinkRoughnessMap,
@@ -90,11 +92,16 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
   const popUpStageRef = useRef<THREE.Group>(null);
 
   const velvetBump = useMemo(() => getVelvetPaperBumpMap(), []);
-  const {
-    map: coverMap,
-    metalnessMap: coverMetalMap,
-    roughnessMap: coverRoughMap,
-  } = useMemo(() => getCardCoverTextures(), []);
+  const [coverMap, coverMetalMap, coverGlow] = useTexture([
+    import.meta.env.BASE_URL + 'jolly/wishing-tree.png',
+    import.meta.env.BASE_URL + 'jolly/foil.png',
+    import.meta.env.BASE_URL + 'jolly/shine.png',
+  ]);
+  coverGlow.colorSpace = THREE.SRGBColorSpace;
+  coverMap.colorSpace = THREE.SRGBColorSpace;
+  coverMetalMap.colorSpace = THREE.NoColorSpace;
+  const twinkle = useMemo(() => ({value:0}), []);
+  const reduced = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
   const interiorBackdropMap = useMemo(() => getCardInteriorBackdropTexture(), []);
   const rinkColorMap = useMemo(() => getRinkColorMap(), []);
   const rinkRoughness = useMemo(() => getRinkRoughnessMap(), []);
@@ -154,6 +161,7 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
   useFrame(({ clock }) => {
     const p = THREE.MathUtils.clamp(openProgressRef.current, 0, 1);
     const t = clock.getElapsedTime();
+    if (!reduced.matches && p < 0.8) twinkle.value = t;
 
     // Smooth cubic ease for overall card transition
     const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
@@ -362,14 +370,38 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
           >
             <planeGeometry args={[CARD_WIDTH - 0.16, CARD_DEPTH - 0.16]} />
             <meshPhysicalMaterial
+              onBeforeCompile={shader => {
+                shader.uniforms.uSparkTime = twinkle;
+                // Sample blank velvet below the legacy subtitle on every artwork layer.
+                shader.fragmentShader = 'uniform float uSparkTime;\n' + shader.fragmentShader
+                  .replace('#include <map_fragment>', `
+                    vec2 artUV = vMapUv;
+                    if (abs(artUV.x - 0.5) < 0.088 && abs(artUV.y - 0.161) < 0.03) {
+                      artUV.y = 0.12;
+                    }
+                    #define vMapUv artUV
+                    #define vMetalnessMapUv artUV
+                    #define vEmissiveMapUv artUV
+                    #include <map_fragment>
+                  `)
+                  .replace('#include <emissivemap_fragment>', `
+                    #include <emissivemap_fragment>
+                    float down = 0.82 - artUV.y;
+                    if (down > 0.0 && down < 0.447 && abs(artUV.x - 0.5) < 0.022 + 0.31 * down) {
+                      vec2 cell = floor(artUV * vec2(118.,84.));
+                      float phase = fract(sin(dot(cell,vec2(17.3,63.4))) * 4375.1);
+                      float pulse = 0.5 + 0.5 * sin(uSparkTime * (1.5 + phase) + phase * 31.4);
+                      totalEmissiveRadiance *= 0.66 + 2.1 * pow(pulse, 5.0);
+                    }
+                  `);
+              }}
               map={coverMap}
               metalnessMap={coverMetalMap}
-              roughnessMap={coverRoughMap}
-              emissive="#E8C55C"
-              emissiveMap={coverMetalMap}
-              emissiveIntensity={0.38}
-              metalness={0.62}
-              roughness={0.85}
+              emissive="#FFFFFF"
+              emissiveMap={coverGlow}
+              emissiveIntensity={0.84}
+              metalness={0.64}
+              roughness={0.54}
               sheen={0.5}
               sheenColor="#C44852"
               bumpMap={velvetBump}
@@ -439,6 +471,7 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
 
       {/* ===== POP-UP 3D STAGE CONTENTS ===== */}
       <group ref={popUpStageRef} position={[0, 0.03, 0]}>
+        <pointLight position={[0, 3.5, -1.75]} color="#ABDFFF" intensity={3.8} distance={5.6} />
         {children}
       </group>
     </group>

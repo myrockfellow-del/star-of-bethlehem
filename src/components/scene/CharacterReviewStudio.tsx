@@ -30,48 +30,48 @@ const FOCUS_META: Record<
   }
 > = {
   all: {
-    label: '全部同框',
-    subtitle: '三隻 Jellycat 配角比例與整體和諧度檢視（拖曳可 360° 旋轉、滾輪縮放、點擊角色可測試互動）',
+    label: 'All together',
+    subtitle: 'Drag to rotate, scroll to zoom and tap a character.',
     target: [0, 0.56, 0.05],
     distance: 5.15,
   },
   santa: {
-    label: '🎅 圓球 Santa',
-    subtitle: '純球體酒紅長毛絨、柔滑暖蜜桃胖臉頰、極小豆豆眼、捲毛羊羔絨鬍帽與黑色羅紋燈芯絨短靴',
+    label: 'Santa',
+    subtitle: 'A round red coat, a soft white beard and tiny boots.',
     target: [-1.45, 0.56, 0.08],
     distance: 2.85,
   },
   reindeer: {
-    label: '🦌 長毛麋鹿',
-    subtitle: '蓬亂霜白焦糖長毛、軟趴趴長手長腳＋霧黑絨蹄、淺卡其三叉軟麂皮大鹿角與小毛耳',
+    label: 'Reindeer',
+    subtitle: 'Caramel fur, felt antlers and velvet hooves.',
     target: [0, 0.58, 0.08],
     distance: 2.85,
   },
   snowman: {
-    label: '⛄ 領結雪人',
-    subtitle: '極簡純白短毛絨不倒翁、黑色緞面小領結、3 顆迷你小黑點、圓滾橘豆鼻與三叉燈芯絨樹枝手',
+    label: 'Snowman',
+    subtitle: 'A satin bow, button eyes and a carrot nose.',
     target: [1.45, 0.5, 0.05],
     distance: 2.65,
   },
   tree: {
-    label: '🎄 絨毛聖誕樹',
-    subtitle: '六層落地深松綠朦朧波浪樹冠、2,150 顆高飽和無線七彩寶石燈海與 3D 施華洛世奇伯利恆之星',
+    label: 'Wishing Tree',
+    subtitle: 'Six tiers of pine, jewel lights and a golden star.',
     target: [0, 2.02, 0.05],
     distance: 10.6,
   },
   village: {
-    label: '📮 場景小物',
-    subtitle: '北極絨毛紅郵筒（點擊測試吞信）、維多利亞復古暖光街燈與豆豆眼絨毛彩蛋禮物盒',
+    label: 'Village',
+    subtitle: 'Test the mailbox and street lamps.',
     target: [0, 0.72, 0.1],
     distance: 4.8,
   },
 };
 
 const ANGLE_AZIMUTH: Record<AnglePreset, { label: string; az: number; elev: number }> = {
-  front: { label: '正面', az: 0, elev: 0.16 },
-  threeQuarter: { label: '3/4 側臉', az: 0.52, elev: 0.2 },
-  side: { label: '正側面', az: Math.PI / 2, elev: 0.14 },
-  back: { label: '背面', az: Math.PI, elev: 0.2 },
+  front: { label: 'Front', az: 0, elev: 0.16 },
+  threeQuarter: { label: 'Three-quarter', az: 0.52, elev: 0.2 },
+  side: { label: 'Side', az: Math.PI / 2, elev: 0.14 },
+  back: { label: 'Back', az: Math.PI, elev: 0.2 },
 };
 
 function StudioCameraRig({
@@ -289,7 +289,7 @@ export function CharacterReviewStudio() {
               rotationY={0.22}
               onOpenWishModal={() => {
                 setChompSignal((n) => n + 1);
-                showToast('📮 北極絨毛郵筒張嘴吞下許願卡！');
+                showToast('Special delivery!');
               }}
             />
 
@@ -361,10 +361,10 @@ export function CharacterReviewStudio() {
         <div className="pointer-events-auto rounded-2xl border-2 border-dashed border-[#D5C3AA] bg-[#FAF7F2]/90 px-4 py-3 shadow-sm backdrop-blur-md">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center rounded-full bg-[#7B1E26] px-2.5 py-0.5 text-xs font-bold text-[#FAF7F2]">
-              3D 角色審稿攝影棚
+              3D Studio
             </span>
             <h1 className="font-['Zen_Maru_Gothic'] text-base font-black text-[#2B2118] sm:text-lg">
-              Jellycat 主角與配角審稿攝影棚
+              Character review
             </h1>
           </div>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-[#6E5C4F]">
@@ -376,7 +376,7 @@ export function CharacterReviewStudio() {
           href="/"
           className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-[#D5C3AA] bg-[#FAF7F2]/95 px-4 py-2 text-xs font-bold text-[#5C4636] shadow-sm transition hover:bg-[#EFE6D8]"
         >
-          ← 返回主賀卡預覽
+          ← Back to the card
         </a>
       </div>
 
@@ -433,7 +433,7 @@ export function CharacterReviewStudio() {
                 : 'text-[#695647] hover:bg-[#ECE2D4]'
             }`}
           >
-            {autoRotate ? '🔄 自動旋轉：開' : '🔄 自動旋轉：關'}
+            {autoRotate ? 'Auto spin on' : 'Auto spin off'}
           </button>
           {isTreeMode ? (
             <>
@@ -441,21 +441,21 @@ export function CharacterReviewStudio() {
                 type="button"
                 onClick={() => {
                   setShakeSignal((n) => n + 1);
-                  showToast('🔔 輕輕搖晃絨毛聖誕樹！');
+                  showToast('Shake the tree!');
                 }}
                 className="cursor-pointer rounded-full bg-[#437664]/15 px-3 py-1 font-bold text-[#1F4538] transition hover:bg-[#437664]/25"
               >
-                🔔 測試搖樹
+                Test tree
               </button>
               <button
                 type="button"
                 onClick={() => {
                   treeCelebrateUntilRef.current = performance.now() + 3600;
-                  showToast('✨ 伯利恆之星灑下金色祝福光束！');
+                  showToast('Starlight!');
                 }}
                 className="cursor-pointer rounded-full bg-[#FFD166]/30 px-3 py-1 font-bold text-[#7A5400] transition hover:bg-[#FFD166]/45"
               >
-                ✨ 測試祝福光束
+                Test starlight
               </button>
             </>
           ) : isVillageMode ? (
@@ -463,11 +463,11 @@ export function CharacterReviewStudio() {
               type="button"
               onClick={() => {
                 setChompSignal((n) => n + 1);
-                showToast('📮 測試北極郵筒張嘴吞信動畫！');
+                showToast('Special delivery!');
               }}
               className="cursor-pointer rounded-full bg-[#D93848]/15 px-3 py-1 font-bold text-[#9E1C2A] transition hover:bg-[#D93848]/25"
             >
-              📮 測試郵筒吞信
+              Test mailbox
             </button>
           ) : (
             <button
@@ -479,7 +479,7 @@ export function CharacterReviewStudio() {
                   : 'text-[#695647] hover:bg-[#ECE2D4]'
               }`}
             >
-              {showGift ? '🎁 麋鹿腳邊禮物：開' : '🎁 麋鹿腳邊禮物：關'}
+              {showGift ? 'Gift on' : 'Gift off'}
             </button>
           )}
         </div>
