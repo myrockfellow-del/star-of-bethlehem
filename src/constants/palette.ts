@@ -68,21 +68,17 @@ export interface TreeSlotConfig {
  * beady eyes and stitched smile.
  */
 export const TREE_ORNAMENT_SLOTS: TreeSlotConfig[] = [
-  // Upper tier (2)
-  { slotIndex: 0, tier: 'upper', position: [0.46, 3.35, 0.34] },
-  { slotIndex: 1, tier: 'upper', position: [-0.52, 3.18, 0.25] },
-
-  // Middle tier (4)
-  { slotIndex: 2, tier: 'middle', position: [0.88, 2.55, 0.44] },
-  { slotIndex: 3, tier: 'middle', position: [-0.84, 2.48, 0.50] },
-  { slotIndex: 4, tier: 'middle', position: [0.55, 2.62, -0.82] },
-  { slotIndex: 5, tier: 'middle', position: [-0.62, 2.38, -0.78] },
-
-  // Lower tier (4) — flanking the front smile & wrapping around
-  { slotIndex: 6, tier: 'lower', position: [1.14, 1.56, 0.68] },
-  { slotIndex: 7, tier: 'lower', position: [-1.12, 1.62, 0.72] },
-  { slotIndex: 8, tier: 'lower', position: [0.98, 1.48, -0.92] },
-  { slotIndex: 9, tier: 'lower', position: [-0.96, 1.52, -0.94] },
+  // Front arc, centered around the tree's smile. Flight uses the same radial distances.
+  { slotIndex: 0, tier: 'upper', position: [0, 3.55, .63] },
+  { slotIndex: 1, tier: 'upper', position: [-.39, 2.99, .81] },
+  { slotIndex: 2, tier: 'middle', position: [.39, 3.01, .81] },
+  { slotIndex: 3, tier: 'middle', position: [-.79, 2.30, .96] },
+  { slotIndex: 4, tier: 'middle', position: [0, 2.42, 1.17] },
+  { slotIndex: 5, tier: 'middle', position: [.79, 2.30, .96] },
+  { slotIndex: 6, tier: 'lower', position: [1.22, 1.35, .98] },
+  { slotIndex: 7, tier: 'lower', position: [-.45, 1.18, 1.61] },
+  { slotIndex: 8, tier: 'lower', position: [.45, 1.18, 1.61] },
+  { slotIndex: 9, tier: 'lower', position: [-1.22, 1.35, .98] },
 ];
 
 export const MAILBOX_POSITION: [number, number, number] = [-2.85, 0, 2.12];

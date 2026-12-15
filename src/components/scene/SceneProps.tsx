@@ -1,3 +1,6 @@
+import { Charm } from './Keepsakes';
+import { Fabric } from './Textiles';
+import { RoundedBox } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -422,6 +425,12 @@ export function NorthPoleMailbox({
         position={[0, 1.0, 0]}
       />
 
+      <group position={[-.13,.956,.217]} rotation={[0,0,.19]} scale={.86}>
+        <Charm kind="holly"/>
+      </group>
+      <group position={[.144,.385,.242]} rotation={[0,0,-.22]} scale={.66}>
+        <Charm kind="letter"/>
+      </group>
       {/* Champagne-Gold Letter Slot & Hinged Chomping Mouth Flap */}
       <group position={[0, 0.78, 0.232]}>
         {/* Dark letter slot recess */}
@@ -1001,24 +1010,14 @@ export function VintageStreetLamp({
         <meshStandardMaterial color="#27262F" roughness={0.44} metalness={0.58} />
       </mesh>
 
-      {/* Festive little crimson Christmas bow tied around lamp collar */}
-      <group position={[0, 1.15, 0.042]}>
-        {[-1, 1].map((side) => (
-          <mesh
-            key={side}
-            position={[side * 0.042, 0, 0]}
-            rotation={[0, 0, -side * 0.38]}
-            scale={[1.25, 0.8, 0.65]}
-          >
-            <torusGeometry args={[0.032, 0.011, 8, 14]} />
-            <meshPhysicalMaterial color="#D93848" roughness={0.65} sheen={0.6} />
-          </mesh>
-        ))}
-        <mesh>
-          <sphereGeometry args={[0.018, 10, 10]} />
-          <meshPhysicalMaterial color="#B82534" roughness={0.65} />
-        </mesh>
+      <group position={[0,1.16,.075]} scale={1.52}>
+        <Charm kind="bow" tint="#ec143d"/>
       </group>
+      {[.19,1.27,1.53].map((y,i)=><mesh key={y} position={[0,y,0]}>
+        <cylinderGeometry args={[i===2?.131:.096,i===2?.131:.096,.034,16]}/>
+        <meshStandardMaterial color="#edb655" metalness={.48} roughness={.32}/>
+      </mesh>)}
+      <group position={[0,1.22,.058]}><Charm kind="holly"/></group>
 
       {/* Glowing Amber Lantern Core + 6 Delicate Wrought-Iron Ribs */}
       <group position={[0, 1.42, 0]}>
@@ -1208,20 +1207,19 @@ export function BouncyGiftBox({
           sheen={0.7}
         />
       </mesh>
-      {/* Plump Satin Ribbon Bow on Top */}
-      <group position={[0, 0.445, 0]}>
-        <mesh position={[-0.068, 0, 0]} rotation={[0, 0, 0.42]} scale={[1.15, 0.82, 0.72]}>
-          <torusGeometry args={[0.062, 0.024, 10, 18]} />
-          <meshPhysicalMaterial color={cfg.ribbonColor} roughness={0.4} sheen={0.7} />
-        </mesh>
-        <mesh position={[0.068, 0, 0]} rotation={[0, 0, -0.42]} scale={[1.15, 0.82, 0.72]}>
-          <torusGeometry args={[0.062, 0.024, 10, 18]} />
-          <meshPhysicalMaterial color={cfg.ribbonColor} roughness={0.4} sheen={0.7} />
-        </mesh>
-        <mesh>
-          <sphereGeometry args={[0.032, 12, 12]} />
-          <meshPhysicalMaterial color={cfg.ribbonColor} roughness={0.4} />
-        </mesh>
+      <RoundedBox args={[.48,.084,.48]} radius={.021} smoothness={2} position={[0,.384,0]}>
+        <Fabric color={cfg.boxColor} finish="rib" size={.5}/>
+      </RoundedBox>
+      {[0,Math.PI/2].map(a=><group key={a} rotation={[0,a,0]}>
+        <RoundedBox args={[.073,.092,.486]} radius={.009} smoothness={1} position={[0,.385,0]}>
+          <Fabric color={cfg.ribbonColor} finish="weave"/>
+        </RoundedBox>
+      </group>)}
+      <group position={[0,.474,.062]} scale={1.84} rotation={[-.28,.12,.05]}>
+        <Charm kind="bow" tint={cfg.ribbonColor}/>
+      </group>
+      <group position={[.15,.343,.249]} rotation={[0,0,-.28]} scale={.55}>
+        <Charm kind="letter"/>
       </group>
       {/* Authentic Minimalist Jellycat Safety Eyes & Delicate Smile */}
       <group position={[0, 0.2, 0.232]}>

@@ -45,10 +45,6 @@ export function WishFlightStream({activeFlight,onFlightComplete}:Props) {
     <group ref={courier}><Elisa flying toast={()=>{}}/></group>
     <group ref={gift}>
       <OrnamentBody type={activeFlight.wish.ornamentType}/>
-      <mesh position={[0,.19,0]}>
-        <cylinderGeometry args={[.009,.009,.14,8]}/>
-        <meshStandardMaterial color="#f8c853"/>
-      </mesh>
       <pointLight color="#ffcf72" intensity={.36} distance={1.25}/>
     </group>
   </>;
