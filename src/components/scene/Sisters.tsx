@@ -1,7 +1,7 @@
 import {useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {RoundedBox} from '@react-three/drei';
-import type {Group} from 'three';
+import {CatmullRomCurve3, Vector3, SphereGeometry, CylinderGeometry, DoubleSide, type Group} from 'three';
 
 type Vec = [number,number,number];
 type Toast = (name:string)=>void;
@@ -11,6 +11,116 @@ function Felt({p,r,c,tilt=0}:{p:Vec;r:Vec;c:string;tilt?:number}){
   return <mesh position={p} scale={r} rotation-z={tilt} castShadow>
     <sphereGeometry args={[1,22,16]}/>
     <meshPhysicalMaterial color={c} roughness={0.91} sheen={0.64} sheenColor={c} />
+  </mesh>
+}
+
+function Cord({points,r,c}:{points:Vec[];r:number;c:string}){
+  const curve=useMemo(()=>new CatmullRomCurve3(points.map(p=>new Vector3(...p))),[points]);
+  return <mesh castShadow>
+    <tubeGeometry args={[curve,Math.max(16,points.length*2),r,9,false]}/>
+    <meshStandardMaterial color={c} roughness={.78}/>
+  </mesh>
+}
+
+// Curved panel for a straight fringe, with a soft rolled edge at brow height.
+function Fringe({curly}:{curly:boolean}) {
+  const cap=useMemo(()=>{
+    const g=new SphereGeometry(1,72,28,-Math.PI*.012,Math.PI*1.024,0,Math.PI/2);
+    const a=g.attributes.position;
+    for(let i=0;i<a.count;i++){
+      const x=a.getX(i),y=a.getY(i),z=a.getZ(i);
+      const edge=(curly?.157:.087)-.05*x*x+.004*Math.sin(14*x+.3);
+      a.setXYZ(i,.402*x,edge+(.445-edge)*y,.383*z-.021+.005*Math.sin(28*x)*z*(1-y));
+    }
+    a.needsUpdate=true;
+    g.computeVertexNormals();
+    return g;
+  },[curly]);
+  return <group>
+    <mesh geometry={cap} castShadow><meshStandardMaterial side={DoubleSide} color={curly?'#382124':hair} roughness={.88}/></mesh>
+    {curly ? Array.from({length:6},(_,i)=>{
+      const x=(i-2.5)*.115, z=.35-1.42*x*x;
+      return <group key={i} position={[x,.154+.025*Math.sin(i*3.8)-.38*x*x,z]} rotation-y={x*2.3}>
+        <Felt p={[0,.047,-.034]} r={[.098,.118,.08]} c="#392327"/>
+        <Cord r={.033} c={i%2?'#412525':'#4b2c29'} points={Array.from({length:26},(_,j)=>{
+          const a=j*.28+.12, r=.093-j*.003;
+          return [Math.cos(a)*r,Math.sin(a)*r+.009,.006+j*.002] as Vec;
+        })}/>
+      </group>
+    }) : <Cord c={hair} r={.013} points={Array.from({length:41},(_,i)=>{
+      const a=i*Math.PI/40,x=Math.cos(a);
+      return [.397*x,.093-.05*x*x+.004*Math.sin(14*x+.3),.371*Math.sin(a)-.019] as Vec;
+    })}/>}
+  </group>
+}
+
+function Ringlets({d}:{d:number}){
+  return <>{[0,1,2].map(i=>{
+    const points=Array.from({length:62},(_,j)=>{
+      const u=j/61,a=u*Math.PI*(5.1+i*.43)+i*1.75;
+      const radius=(.056+.012*i)*Math.min(1,u*5);
+      const spread=Math.min(1,u*4);
+      const forward=i===0 ? .16+.03*Math.sin(Math.PI*u) : -.095-(i-1)*.155;
+      return [d*(.245+spread*(.115+.026*i)+.036*Math.sin(u*Math.PI)+radius*Math.sin(a)),
+        .19-u*(.91+.09*Math.cos(2*i)),forward*spread+radius*Math.cos(a)-.015*u] as Vec;
+    });
+    const color=['#432624','#331d20','#492a28'][i];
+    return <group key={i}>
+      <Cord points={points} r={.056+i*.007} c={color}/>
+      <Felt p={points[0]} r={[.063,.064,.064]} c={color}/>
+      <Felt p={points[61]} r={[.056+i*.007,.059,.056+i*.007]} c={color}/>
+    </group>
+  })}</>
+}
+
+function CatBag({mint=false}:{mint?:boolean}){
+  const fur=mint?'#99b19e':'#fffdfa', blush='#f19ca3', red='#cb0b2a';
+  return <group>
+    {mint ? <Felt p={[0,0,0]} r={[.159,.142,.084]} c={fur}/> :
+      <RoundedBox args={[.334,.221,.131]} radius={.063} smoothness={5} castShadow>
+        <meshPhysicalMaterial color={fur} roughness={.95} sheen={.5}/>
+      </RoundedBox>}
+    {sides.map(d=><group key={d}>
+      <mesh position={[d*.117,.112,0]} rotation-z={-d*.455}>
+        <coneGeometry args={[.067,.123,16]}/><meshStandardMaterial color={fur}/>
+      </mesh>
+      {mint && <>
+        <Felt p={[d*.121,.119,.036]} r={[.033,.046,.011]} c={blush} tilt={-d*.45}/>
+        <Felt p={[d*.057,.012,.062]} r={[.074,.073,.032]} c={cream}/>
+        <Felt p={[d*.027,-.043,.084]} r={[.043,.034,.018]} c={cream}/>
+      </>}
+      <Felt p={[d*(mint?.058:.085),-.012,mint?.094:.067]} r={[mint?.021:.012,.018,.008]} c={mint?'#07525c':'#482124'}/>
+      {mint && <Felt p={[d*.058,-.012,.101]} r={[.013,.014,.006]} c="#151421"/>}
+      {[-1,0,1].map(k=><Cord key={k} c={mint?'#ddd3bf':'#57242b'} r={mint?.0019:.0028}
+        points={[[d*.121,-.023+.027*k,.067],[d*.155,-.024+.032*k,.064],[d*(mint?.193:.166),-.024+.035*k,.056]]}/>)}
+    </group>)}
+    <Felt p={[0,-.038,mint?.102:.07]} r={[.016,.012,.009]} c={mint?blush:'#edbd37'}/>
+    {mint ? <group rotation-z={.09} position={[0,.131,0]}>
+      <Felt p={[0,0,0]} r={[.089,.032,.069]} c="#007789"/>
+      <Felt p={[0,.033,0]} r={[.008,.014,.009]} c="#006274"/>
+    </group> : <group position={[.101,.099,.068]} rotation-z={-.46}>
+      {sides.map(d=><Felt key={d} p={[d*.045,0,0]} r={[.046,.053,.031]} c={red}/>)}
+      <Felt p={[0,0,.021]} r={[.036,.036,.03]} c="#ec1036"/>
+    </group>}
+  </group>
+}
+
+function Tulle({layer}:{layer:number}){
+  const panel=useMemo(()=>{
+    const g=new CylinderGeometry(1,1,1,120,20,true);
+    const a=g.attributes.position;
+    for(let i=0;i<a.count;i++){
+      const t=.5-a.getY(i),theta=Math.atan2(a.getX(i),a.getZ(i));
+      const fold=Math.cos(14*theta+layer*.8+t*.65);
+      const radius=.195+(.212+.044*layer)*Math.pow(t,1.32)+.036*t*fold;
+      a.setXYZ(i,Math.sin(theta)*radius,.492-(.405+.066*layer)*t+.021*t*t*fold,Math.cos(theta)*radius);
+    }
+    a.needsUpdate=true;g.computeVertexNormals();
+    return g;
+  },[layer]);
+  return <mesh geometry={panel} renderOrder={layer+1}>
+    <meshPhysicalMaterial color={layer?'#f2fbff':'#fffdf8'} transparent opacity={layer?.41:.57}
+      roughness={.57} sheen={.87} sheenColor="#e6f8ff" side={DoubleSide} depthWrite={false}/>
   </mesh>
 }
 
@@ -24,15 +134,14 @@ function Face({sun=false}:{sun?:boolean}){
         <sphereGeometry args={[.026,14,10]}/><meshStandardMaterial color="#0d0711" roughness={.17}/>
       </mesh>
       <Felt p={[d*.22,-.11,.296]} r={[.053,.025,.018]} c="#f69789"/>
-      <Felt p={[d*.17,.221,.239]} r={[.193,.111,.084]} tilt={-d*.5} c={yarn}/>
-      <group position={[d*.32,-.30,-.142]}>
-        <Felt p={[0,0,0]} r={[sun?.147:.112,.574,.213]} tilt={d*.07} c={yarn}/>
-        {sun ? Array.from({length:5},(_,i)=><Felt key={i}
-          p={[d*(.058+.044*Math.sin(i*2)),.21-i*.152,.089]} r={[.086,.155,.113]}
-          c={i%2?'#432920':'#352127'} tilt={.36*d*Math.cos(i*2)}/>) :
-          <Felt p={[-d*.024,-.324,.182]} r={[.041,.257,.039]} c="#c5935e" tilt={d*.077}/>}
-      </group>
+      <Felt p={[d*.32,-.30,-.142]} r={[sun?.147:.112,.574,.213]} tilt={d*.07} c={yarn}/>
+      {sun && <Ringlets d={d}/>}
     </group>)}
+    <Fringe curly={sun}/>
+    {!sun && <group>
+      <Cord r={.046} c={hair} points={[[.32,.125,.18],[.354,-.12,.15],[.34,-.34,.215],[.329,-.59,.31],[.283,-.76,.348]]}/>
+      <Cord r={.024} c="#e3ac52" points={[[.337,.092,.191],[.34,-.111,.186],[.335,-.338,.258],[.316,-.568,.35],[.275,-.757,.376]]}/>
+    </group>}
     <mesh position={[0,-.112,.361]} rotation-z={Math.PI*1.18}>
       <torusGeometry args={[.046,.008,6,16,Math.PI*.64]}/><meshStandardMaterial color="#70362e"/>
     </mesh>
@@ -66,6 +175,8 @@ function Charis({toast}:{toast:Toast}){
     <Felt p={[0,1.18,-.29]} r={[.36,.112,.063]} c="#a04a29"/>
     <Felt p={[0,.926,.02]} r={[.334,.452,.273]} c={ink}/>
     <Felt p={[0,1.23,-.055]} r={[.393,.18,.29]} c="#292936"/>
+    <Cord c="#af1025" r={.009} points={[[-.331,.528,.379],[-.36,.774,.34],[-.326,1.139,.216],[-.29,1.238,.04],[-.36,1.112,-.073],[-.441,.767,.063],[-.486,.537,.304]]}/>
+    <group position={[-.42,.464,.35]} rotation={[0,-.15,.07]} scale={1.04}><CatBag/></group>
     <group ref={head} position={[0,1.562,.045]} rotation-x={.32}>
       <Face/>
       <mesh position={[0,.045,0]}>
@@ -109,30 +220,28 @@ export function Elisa({toast,flying=false}:{toast:Toast;flying?:boolean}){
     sides.forEach((d,i)=>{
       legs.current[i].rotation.x=flying?.59+d*.21*Math.cos(t*5):d*beat*.89;
       arms.current[i].rotation.z=flying?d*(d<0?Math.PI/2:1.1+.18*Math.cos(t*6)):d*.46;
-      arms.current[i].rotation.x=flying?0:-d*.72*beat;
+      arms.current[i].rotation.x=flying?-.09:-d*.62*beat;
     });
   });
   return <group ref={root} scale={flying?.78:0} onClick={e=>{e.stopPropagation();toast('ELISA')}}>
     {sides.map((d,i)=><group key={d}>
       <group position={[d*.115,.15,0]} ref={el=>{if(el)legs.current[i]=el}}>
         <Felt p={[0,-.168,0]} r={[.081,.212,.08]} c={cream}/>
-        <Felt p={[0,-.333,.04]} r={[.099,.087,.139]} c={gold}/>
+        <Felt p={[0,-.333,.04]} r={[.099,.087,.139]} c="#fffefe"/>
       </group>
-      <group position={[d*.191,.596,0]} ref={el=>{if(el)arms.current[i]=el}}>
-        <Felt p={[0,-.157,0]} r={[.09,.227,.09]} c={cream}/>
+      <group position={[d*.191,.596,.042]} ref={el=>{if(el)arms.current[i]=el}}>
+        <Felt p={[0,-.157,0]} r={[.077,.227,.077]} c={skin}/>
         <Felt p={[0,-.357,0]} r={[.081,.09,.08]} c={skin}/>
       </group>
     </group>)}
     <Felt p={[0,.49,0]} r={[.246,.315,.196]} c={cream}/>
     <mesh position={[0,.292,0]} castShadow>
-      <cylinderGeometry args={[.195,.4,.406,32]}/><meshPhysicalMaterial color={cream} sheen={.9} sheenColor="#cfefff"/>
+      <cylinderGeometry args={[.195,.34,.37,48]}/><meshPhysicalMaterial color={cream} sheen={.9} sheenColor="#cfefff"/>
     </mesh>
-    {Array.from({length:12},(_,i)=><Felt key={i} p={[.34*Math.cos(i*Math.PI/6),.114,.34*Math.sin(i*Math.PI/6)]} r={[.105,.075,.105]} c={cream}/>)}
-    <Felt p={[0,.577,.199]} r={[.048,.046,.024]} c={gold}/>
-    {Array.from({length:10},(_,i)=><Felt key={'ruffle'+i}
-      p={[.32*Math.cos(i*.628),.18,.32*Math.sin(i*.628)]} r={[.119,.091,.094]} c="#f2f8ff" tilt={i}/>)}
-    {Array.from({length:16},(_,i)=><Felt key={'glint'+i}
-      p={[.29*Math.cos(i*2.4),.25+.11*(i%3)/3,.29*Math.sin(i*2.4)]} r={[.013,.023,.013]} c="#efd5a3"/>)}
+    <Tulle layer={0}/><Tulle layer={1}/>
+    <Felt p={[0,.577,.199]} r={[.031,.034,.014]} c={gold}/>
+    <Cord c="#84805e" r={.009} points={[[-.173,.634,-.07],[-.159,.675,.058],[-.099,.603,.171],[.04,.509,.219],[.168,.418,.29],[.24,.35,.322]]}/>
+    <group position={[.208,.314,.316]} rotation={[0,.14,-.1]} scale={.95}><CatBag mint/></group>
     <group position={[0,1,0]}><Face sun/></group>
   </group>
 }
