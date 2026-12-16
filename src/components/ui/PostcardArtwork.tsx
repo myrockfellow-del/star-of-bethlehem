@@ -108,7 +108,6 @@ export const CHARACTER_SVG_MARKUP: Record<FriendCharacterId, string> = {
     <rect x="34" y="56" width="32" height="30" rx="12" fill="#1C1C26"/>
     <circle cx="50" cy="40" r="14.5" fill="#FFF0E2"/>
     <path d="M35 35 H65 V27 Q50 20 35 27 Z" fill="#15141E"/>
-    <path d="M62 34 Q66 52 63 68" stroke="#E5AF52" stroke-width="3.2" stroke-linecap="round"/>
     <circle cx="44" cy="41" r="2.2" fill="#141019"/><circle cx="43.3" cy="40.3" r="0.7" fill="#FFFFFF"/>
     <circle cx="56" cy="41" r="2.2" fill="#141019"/><circle cx="55.3" cy="40.3" r="0.7" fill="#FFFFFF"/>
     <ellipse cx="39.5" cy="44.5" rx="3" ry="1.7" fill="#F69B94" fill-opacity="0.7"/>
