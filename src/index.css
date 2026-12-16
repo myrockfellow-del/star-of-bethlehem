@@ -184,28 +184,44 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
  @keyframes ink-in{from{opacity:0;transform:translateY(7px)}}
 }
 
-.village-menu .quest-start,.quest-note{pointer-events:auto;color:#ffe8b1;border:1px solid #c5a36791;background:#0b1b30f5;box-shadow:0 3px 16px #09112255}
-.village-menu .quest-start{font:14px Georgia,serif;border-radius:32px;min-height:36px;padding:0 16px}
-.quest-note{text-align:center;border-radius:14px;font:16px/1.28 Georgia,serif}
-.quest-note .stars{color:#ffd379;display:flex;align-items:center;gap:4px;font:italic 13px Georgia,serif;margin-bottom:7px}
-.quest-note strong{font-weight:400;color:#fffaeb}
-.village-menu .quest-note p{font:italic 15px/1.3 Georgia,serif;color:#ffdb98;background:none;letter-spacing:0;padding:0;margin-bottom:6px}
-.village-menu .quest-note button{padding:0;font:15px Georgia,serif;text-decoration:underline}
-.village-menu .quest-note>button{position:absolute;top:0;right:0;width:34px;min-height:38px}
-.village-menu .quest-note{position:relative;inset:auto;transform:none;text-align:center;width:fit-content;max-width:94vw;padding:9px 36px}
-.village-menu .quest-note .stars{justify-content:center;margin-bottom:4px}
-.village-menu .quest-note div button{min-height:30px}
-@media(max-aspect-ratio:4/5){.village-menu .quest-note{margin-bottom:6vh}}
+@keyframes questGlow {
+  0%, 100% { box-shadow: 0 3px 16px #09112255, 0 0 0 0 rgba(255, 211, 121, 0.35); }
+  50% { box-shadow: 0 4px 20px #09112277, 0 0 14px 1px rgba(255, 211, 121, 0.55); }
+}
+@keyframes hintFade {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.village-menu .quest-start,.quest-note{pointer-events:auto;color:#ffe8b1;border:1px solid #d5b371a8;background:rgba(10,25,47,0.92);backdrop-filter:blur(8px);box-shadow:0 6px 22px #050c1b77}
+.village-menu .quest-start{font:14px Georgia,serif;border-radius:32px;min-height:38px;padding:0 16px}
+.village-menu .quest-start.has-pulse{animation:questGlow 3s ease-in-out infinite}
+.quest-note{position:relative;inset:auto;transform:none;text-align:center;border-radius:16px;font:15px/1.32 Georgia,serif;width:min(92vw,370px);padding:11px 36px 12px}
+.quest-note.quest-complete{border-color:#ffd77d;box-shadow:0 6px 26px rgba(255,209,102,0.32)}
+.quest-header{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#ffd379;font:italic 13px Georgia,serif;letter-spacing:.04em;margin-bottom:8px}
+.quest-badges{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px}
+.quest-badge{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px dashed rgba(229,193,88,0.48);background:rgba(255,245,220,0.06);transition:transform .25s,border-color .25s,background-color .25s}
+.quest-badge.is-active{border-style:solid;border-color:#ffd77d;background:rgba(255,215,125,0.14);transform:scale(1.06)}
+.quest-badge.is-done{border-style:solid;border-color:#ffd77d;background:linear-gradient(145deg,rgba(255,215,125,0.34),rgba(200,158,85,0.22))}
+.quest-emoji{font-size:17px;line-height:1}
+.quest-check,.quest-star{position:absolute;right:-3px;bottom:-3px;border-radius:50%;padding:2px}
+.quest-check{background:#ffd166;color:#15253f}
+.quest-star{background:#0b1b30;color:#d5b371}
+.quest-clue{display:block;font-weight:400;color:#fff9ea;font-size:14.5px}
+.village-menu .quest-note .quest-reply{font:italic 13.5px/1.35 Georgia,serif;color:#ffd88c;background:none;letter-spacing:0;padding:0;margin:0 0 5px}
+.village-menu .quest-note .quest-replay{padding:0 16px;min-height:32px;border-radius:20px;border:1px solid #ffd16699;background:rgba(255,209,102,0.14);color:#fff2cc;font:14px Georgia,serif;text-decoration:none;margin-top:4px}
+.village-menu .quest-note>button{position:absolute;top:2px;right:2px;width:34px;min-height:38px}
+@media(max-aspect-ratio:4/5){.village-menu .quest-note{margin-bottom:4vh}}
 
 .prelude{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at center,#233450,#081427);z-index:60;color:#ffedbb;font:italic 21px Georgia,serif}
 .prelude span{font:58px Georgia,serif;color:#ffd77d;text-shadow:0 0 32px #ffc65c}
-.touch-hint{display:none}
+.touch-hint{display:block;order:-1;background:#07172b99;border-radius:20px;padding:3px 13px;font:italic 13px/1.35 Georgia,serif;color:#ffedc3e6;animation:hintFade .45s ease-out}
 .letter{scrollbar-width:thin}
 @media(max-width:760px),(pointer:coarse){
   .village-head{padding-top:max(14px,env(safe-area-inset-top))}
   .village-menu{bottom:max(16px,env(safe-area-inset-bottom))}
   .village-menu .quest-start,.village-menu .quest-note>button{min-height:44px;min-width:44px}
-  .village-menu .touch-hint{display:block;order:-1;background:transparent;font:italic 14px Georgia,serif}
+  .village-menu .touch-hint{display:block;order:-1;background:#07172b88;font:italic 13.5px Georgia,serif}
   .letter{max-height:calc(100dvh - 18px);scroll-padding:20px}
   .field input,.field textarea{scroll-margin-block:22px}
   .village-menu nav{max-width:98vw}
@@ -227,7 +243,8 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
 .mobile-author{display:none}
 @media(max-aspect-ratio:3/4) and (min-height:620px){
  .tree-author{display:none}
- .mobile-author{display:flex;gap:5px;align-items:center;position:fixed;left:50%;top:12dvh;transform:translateX(-50%);z-index:29;max-width:88vw;white-space:nowrap;padding:0 16px;min-height:44px;border-radius:30px;border:1px solid #d1ac6f99;color:#fff1ce;background:#0a192fef;font:15px Georgia,serif}
- .mobile-author bdi{font-style:italic;overflow:hidden;text-overflow:ellipsis}
+ .mobile-author{display:flex;gap:5px;align-items:center;position:fixed;left:50%;top:12dvh;transform:translateX(-50%);z-index:29;max-width:90vw;white-space:nowrap;padding:0 16px;min-height:44px;border-radius:30px;border:1px solid #d1ac6f99;color:#fff1ce;background:#0a192fef;font:14px Georgia,serif}
+ .mobile-author bdi{font-style:italic;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+ .mobile-author em{font-style:normal;font-size:12px;color:#ffd77d;opacity:.92}
  .mobile-author span{color:#ffd179}
 }

@@ -160,10 +160,11 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
   );
   const foilStarGeo = useMemo(() => createFoilStarGeometry(0.14, 0.042), []);
 
+  const warmedFramesRef = useRef(0);
   useFrame(({ clock }) => {
     const p = THREE.MathUtils.clamp(openProgressRef.current, 0, 1);
     const t = clock.getElapsedTime();
-    if (!reduced.matches && p < 0.8) twinkle.value = t;
+    if (p < 0.85) twinkle.value = t;
 
     // Smooth cubic ease for overall card transition
     const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
@@ -201,14 +202,21 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
     }
 
     if (popUpStageRef.current) {
-      const popRaw = THREE.MathUtils.clamp((p - 0.22) / 0.7, 0, 1);
+      const popRaw = THREE.MathUtils.clamp((p - 0.16) / 0.74, 0, 1);
       const popEase =
-        popRaw === 0 ? 0.001 : popRaw >= 1 ? 1 : 1 - Math.pow(1 - popRaw, 3);
+        popRaw === 0 ? 0.0001 : popRaw >= 1 ? 1 : 1 - Math.pow(1 - popRaw, 3);
 
-      popUpStageRef.current.visible = popRaw > 0.01;
+      // Keep stage visible on initial 2 frames (at micro scale) so WebGL compiles all shaders
+      // during the "Lighting the tree…" veil and opening never freezes!
+      if (warmedFramesRef.current < 2) {
+        warmedFramesRef.current += 1;
+        popUpStageRef.current.visible = true;
+      } else {
+        popUpStageRef.current.visible = popRaw > 0.005;
+      }
       popUpStageRef.current.scale.set(
         THREE.MathUtils.lerp(0.88, 1, popEase),
-        Math.max(0.001, popEase),
+        Math.max(0.0001, popEase),
         THREE.MathUtils.lerp(0.88, 1, popEase)
       );
     }
@@ -405,10 +413,11 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
                     totalEmissiveRadiance += stamp * vec3(1.3,.76,.18);
                     float down = 0.82 - artUV.y;
                     if (down > 0.0 && down < 0.447 && abs(artUV.x - 0.5) < 0.022 + 0.31 * down) {
-                      vec2 cell = floor(artUV * vec2(118.,84.));
-                      float phase = fract(sin(dot(cell,vec2(17.3,63.4))) * 4375.1);
-                      float pulse = 0.5 + 0.5 * sin(uSparkTime * (1.5 + phase) + phase * 31.4);
-                      totalEmissiveRadiance *= 0.66 + 2.1 * pow(pulse, 5.0);
+                      // Silky continuous satin shimmer wave (no harsh pixelated grid cells!)
+                      float w1 = 0.5 + 0.5 * sin(uSparkTime * 1.65 + artUV.x * 18.0 + artUV.y * 14.0);
+                      float w2 = 0.5 + 0.5 * sin(uSparkTime * 2.15 - artUV.x * 24.0 + artUV.y * 21.0 + 1.7);
+                      float pulse = mix(w1, w2, 0.5);
+                      totalEmissiveRadiance *= 0.84 + 0.72 * pow(pulse, 2.0);
                     }
                   `);
               }}

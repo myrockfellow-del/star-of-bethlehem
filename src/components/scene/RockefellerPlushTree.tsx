@@ -529,7 +529,7 @@ export function RockefellerPlushTree({
 
       const slot = deliverySlot === undefined ? null : TREE_ORNAMENT_SLOTS[deliverySlot];
       // Hold the face forward for the entrance, then align the hanging loop before release.
-      const turn = deliveryStart === undefined ? 1 : THREE.MathUtils.smootherstep(performance.now()-deliveryStart,1200,2140);
+      const turn = deliveryStart === undefined ? 1 : THREE.MathUtils.smootherstep(performance.now()-deliveryStart,1200,2450);
       const yaw = slot ? THREE.MathUtils.lerp(musicBoxRot,-Math.atan2(slot.position[0],slot.position[2]),turn) : musicBoxRot;
       treeGroupRef.current.rotation.y = THREE.MathUtils.damp(
         treeGroupRef.current.rotation.y,yaw,slot?16:1.65,delta);

@@ -185,8 +185,21 @@ function CameraRig({
 }
 
 function FirstFrame({ready}:{ready?:()=>void}){
+  const frames=useRef(0);
   const sent=useRef(false);
-  useFrame(()=>{if(!sent.current){sent.current=true;ready?.()}});
+  useFrame(({gl,scene,camera})=>{
+    if(sent.current)return;
+    frames.current+=1;
+    // Pre-compile all scene & village shaders while the loading veil is still shown so
+    // tapping "Open the card" never stalls or jump-cuts on mobile GPUs!
+    if(frames.current===1){
+      try{gl.compile(scene,camera)}catch{}
+    }
+    if(frames.current>=2){
+      sent.current=true;
+      ready?.();
+    }
+  });
   return null;
 }
 
@@ -202,7 +215,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
     <div className="fixed inset-0 h-full w-full">
       <Canvas
         shadows="soft"
-        dpr={[1, compact?1.35:2]}
+        dpr={[1, compact?1.7:2]}
         frameloop={props.isModalOpen?"demand":"always"}
         camera={{ position: [0, 0.15, 11.3], fov: 40, near: 0.1, far: 120 }}
         gl={{
@@ -304,6 +317,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
 
           <SceneProps
             isCardOpen={props.isCardOpen}
+            paused={props.isModalOpen || !!props.activeFlight}
             mailboxChompSignal={props.mailboxChompSignal}
             onOpenWishModal={props.onOpenWishModal}
             onShowToast={props.onShowToast}
@@ -332,10 +346,10 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         {/* Selective Soft Bloom strictly for emissive Rockefeller bulbs, Bethlehem Star & light stream */}
         <EffectComposer multisampling={compact?0:2}>
           <Bloom
-            luminanceThreshold={1.18}
+            luminanceThreshold={1.34}
             mipmapBlur
-            intensity={0.55}
-            radius={0.62}
+            intensity={0.5}
+            radius={0.58}
           />
         </EffectComposer>
       </Canvas>

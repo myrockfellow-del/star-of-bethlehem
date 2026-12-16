@@ -43,7 +43,9 @@ export function App() {
   const [wishes, setWishes] = useState<WishItem[]>([]);
   const [offline,setOffline] = useState(false);
   const [elisa,setElisa] = useState(false);
-  const [unlocked,setUnlocked] = useState(false);
+  const [hintIdx, setHintIdx] = useState(0);
+  const scrollTweenRef = useRef<gsap.core.Tween | null>(null);
+  const flightDelayRef = useRef<number | null>(null);
   const [highlightedWishId, setHighlightedWishId] = useState<string | null>(
     null
   );
@@ -112,18 +114,37 @@ export function App() {
     return () => { cancelled = true; window.clearTimeout(timer) };
   }, [isModalOpen, activeFlight]);
 
+  // Scenic ELISA loop: appears every 10 seconds while card is open (paused during modals/flights)
   useEffect(() => {
-    if (!unlocked || isModalOpen || !isCardOpen || activeFlight || elisa ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = window.setTimeout(() => setElisa(true), 12000 + Math.random()*24000);
+    if (isModalOpen || !isCardOpen || activeFlight || elisa) return;
+    const timer = window.setTimeout(() => setElisa(true), 10000);
     return () => window.clearTimeout(timer);
-  }, [unlocked,isModalOpen,isCardOpen,activeFlight,elisa]);
+  }, [isModalOpen, isCardOpen, activeFlight, elisa]);
   useEffect(() => {
     if (!elisa) return;
-    if(isModalOpen || activeFlight || !isCardOpen) { setElisa(false); return }
-    const timer = window.setTimeout(() => setElisa(false), 4400);
+    if (isModalOpen || activeFlight || !isCardOpen) {
+      setElisa(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setElisa(false), 9650);
     return () => window.clearTimeout(timer);
-  },[elisa,isModalOpen,activeFlight,isCardOpen]);
+  }, [elisa, isModalOpen, activeFlight, isCardOpen]);
+
+  // Gentle rotating interaction micro-hints when card is open
+  useEffect(() => {
+    if (!isCardOpen) return;
+    const timer = window.setInterval(() => {
+      setHintIdx((i) => (i + 1) % 3);
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [isCardOpen]);
+
+  useEffect(() => {
+    return () => {
+      scrollTweenRef.current?.kill();
+      if (flightDelayRef.current) window.clearTimeout(flightDelayRef.current);
+    };
+  }, []);
 
   // GSAP ScrollTrigger binding: Scroll 0% -> 100% smoothly unfolds the pop-up card
   useEffect(() => {
@@ -195,25 +216,31 @@ export function App() {
   useEffect(()=>{soundFX.setOpen(isCardOpen)},[isCardOpen]);
   const cast=useMemo(()=>encore?{Santa:encore,Reindeer:encore,Charis:encore,Snowman:encore}:{},[encore]);
 
+  const animateScrollTo = (targetY: number, duration = 1.4) => {
+    scrollTweenRef.current?.kill();
+    const proxy = { y: window.scrollY };
+    scrollTweenRef.current = gsap.to(proxy, {
+      y: targetY,
+      duration,
+      ease: 'power2.inOut',
+      onUpdate: () => window.scrollTo(0, proxy.y),
+    });
+  };
+
   const scrollToOpenCard = () => {
     const el = scrollTrackRef.current;
     if (!el) return;
+    soundFX.unlock();
     soundFX.playPage();
     soundFX.playChime(2);
-    window.scrollTo({
-      top: el.scrollHeight - window.innerHeight,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
+    animateScrollTo(Math.max(0, el.scrollHeight - window.innerHeight), 1.45);
   };
 
   const scrollToCloseCard = () => {
     soundFX.playPage();
     soundFX.playChime(0);
     setSelectedWishId(null);
-    window.scrollTo({
-      top: 0,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
+    animateScrollTo(0, 1.25);
   };
 
   const handleToggleSound = () => {
@@ -229,21 +256,24 @@ export function App() {
     setWishes(result.allWishes);
     setWishComposerOpen(false);
 
-    // Trigger Mailbox chomp + Santa happy wave + Golden shooting-star stream!
+    // Trigger Mailbox chomp + Santa happy wave, then after the letter closes cleanly (320ms),
+    // launch ELISA flying in with the glowing ornament so the ritual is crystal clear!
     setMailboxChompSignal((c) => c + 1);
     setSantaWaveSignal((c) => c + 1);
     soundFX.playHappyJingle();
 
     const slotIdx = result.newWish.slotIndex ?? 0;
-    setActiveFlight({
-      id: `flight_${Date.now()}`,
-      wish: result.newWish,
-      replacedWish: result.replacedWish,
-      slotIndex: slotIdx,
-      startedAt: performance.now(),
-    });
-
-    showToast('ELISA is bringing your wish!');
+    showToast(`✨ ELISA is hanging ${result.newWish.author}’s wish on the tree…`);
+    if (flightDelayRef.current) window.clearTimeout(flightDelayRef.current);
+    flightDelayRef.current = window.setTimeout(() => {
+      setActiveFlight({
+        id: `flight_${Date.now()}`,
+        wish: result.newWish,
+        replacedWish: result.replacedWish,
+        slotIndex: slotIdx,
+        startedAt: performance.now(),
+      });
+    }, 320);
   };
 
   const handleFlightComplete = useCallback((flight: FlightEvent) => {
@@ -254,7 +284,6 @@ export function App() {
     celebrateUntilRef.current = performance.now() + 5200;
     soundFX.playWishLanded();
 
-    setUnlocked(true);
     setBlessingState({open:true,author:flight.wish.author,verse:pickRandomBlessingVerse()});
   }, []);
 
@@ -311,7 +340,7 @@ export function App() {
       </header>
       {isCardOpen&&!isModalOpen&&!activeFlight&&!quests.playing&&spotlight&&
         <button className="mobile-author" onClick={()=>{soundFX.playChime(spotlight.slotIndex??0);setSelectedWishId(spotlight.id)}}>
-          <span aria-hidden>✦</span> A wish from <bdi>{spotlight.author}</bdi>
+          <span aria-hidden>✦</span> Wish from <bdi>{spotlight.author}</bdi> · <em>Tap to read</em>
         </button>}
       {!isCardOpen?<div className="cover-invite">
         <button className="seal" onClick={scrollToOpenCard}>Open the card <ArrowRight size={17}/></button>
@@ -320,7 +349,13 @@ export function App() {
         {offline&&<p role="status">Tree offline. Reconnecting…</p>}
         {toast&&(!quests.playing||activeFlight)&&<p role="status">{toast}</p>}
         {!activeFlight&&!isModalOpen&&quests.panel}
-        {!activeFlight&&!quests.playing&&!toast&&<small className="touch-hint">Pinch to zoom · Drag to turn</small>}
+        {!activeFlight&&!quests.playing&&!toast&&<small className="touch-hint" key={hintIdx}>
+          {hintIdx===0
+            ? 'Tap any character, cloud or lamp to say hello'
+            : hintIdx===1
+              ? 'Tap any ornament on the tree to read wishes'
+              : 'Pinch to zoom · Drag to turn'}
+        </small>}
         {!quests.playing&&<nav aria-label="Tree actions">
           <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setWishComposerOpen(true)}}>
             <Mail size={17}/>Make a wish

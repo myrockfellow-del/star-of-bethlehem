@@ -17,8 +17,9 @@ export function Starlight({flight,encore}:{flight:FlightEvent|null;encore:number
   useFrame(({gl})=>{
     if(!points.current)return;
     const now=performance.now();
-    const age=flight?(now-flight.startedAt-2480)/1000:(now-encore)/1000;
-    points.current.visible=!reduce.matches&&!!(flight||encore)&&age>=0&&age<(flight?1.86:3.5);
+    const age=flight?(now-flight.startedAt-2920)/1000:(now-encore)/1000;
+    points.current.visible=!!(flight||encore)&&age>=0&&age<(flight?2.1:3.5);
+    void reduce;
     if(!points.current.visible)return;
     if(flight){
       const [x,y,z]=TREE_ORNAMENT_SLOTS[flight.slotIndex].position;

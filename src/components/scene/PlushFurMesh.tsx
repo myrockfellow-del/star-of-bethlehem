@@ -423,7 +423,7 @@ const CORE_FRAGMENT_SHADER = /* glsl */ `
     vec3 sheen = uSheenColor * fresnel * uSheenStrength * 0.85;
 
     float grain = texture2D(uPile, vFabricUv).r;
-    vec3 finalColor = (col * light + sheen) * (0.28 + 0.8 * grain);
+    vec3 finalColor = (col * light + sheen) * (0.34 + 0.74 * grain);
     gl_FragColor = vec4(finalColor, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -547,9 +547,9 @@ export function PlushFurMesh({
 }: PlushFurMeshProps) {
   const instRef = useRef<THREE.InstancedMesh>(null);
   const compact=useThree(s=>s.size.width<761);
-  const shellCount=compact?Math.max(3,Math.ceil(preset.shells*.62)):preset.shells;
-  const showPile = preset===FUR_PRESETS.creamSherpa || preset===FUR_PRESETS.santaWinePlush ||
-    preset===FUR_PRESETS.reindeerShaggy || preset===FUR_PRESETS.snowmanVelour;
+  const shellCount=compact?Math.max(4,Math.ceil(preset.shells*.66)):preset.shells;
+  const showPile = !compact && (preset===FUR_PRESETS.creamSherpa || preset===FUR_PRESETS.santaWinePlush ||
+    preset===FUR_PRESETS.reindeerShaggy || preset===FUR_PRESETS.snowmanVelour);
 
   const instancedGeo = useMemo(() => {
     const g = geometry.clone();
@@ -596,14 +596,14 @@ export function PlushFurMesh({
         uTipColor: { value: new THREE.Color(preset.tipColor) },
         uSheenColor: { value: new THREE.Color(preset.sheenColor) },
         uSheenStrength: { value: preset.sheenStrength },
-        uFurLength: { value: preset.furLength },
-        uFuzzScale: { value: preset.fuzzScale },
-        uFuzzOpacity: { value: preset.fuzzOpacity },
+        uFurLength: { value: compact ? preset.furLength * 0.82 : preset.furLength },
+        uFuzzScale: { value: compact ? preset.fuzzScale * 1.18 : preset.fuzzScale },
+        uFuzzOpacity: { value: compact ? preset.fuzzOpacity * 0.94 : preset.fuzzOpacity },
         uCloudContrast: { value: preset.cloudContrast },
         uSoftDrift: { value: preset.softDrift },
       },
     });
-  }, [preset]);
+  }, [preset, compact]);
 
   useEffect(() => {
     return () => {

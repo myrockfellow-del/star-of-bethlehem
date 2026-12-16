@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { Halo } from "./WinterLight";
+import { Contact, Halo } from "./WinterLight";
 import { MAILBOX_POSITION, PALETTE } from '../../constants/palette';
 import {
   getCandyCaneStripeTexture,
@@ -19,6 +19,7 @@ import { FUR_PRESETS, PlushFurMesh, type PlushFurPreset } from './PlushFurMesh';
 
 interface ScenePropsConfig {
   isCardOpen: boolean;
+  paused?: boolean;
   mailboxChompSignal: number;
   onOpenWishModal: () => void;
   onShowToast: (msg: string) => void;
@@ -287,7 +288,7 @@ export function NorthPoleMailbox({
   chompSignal,
   onOpenWishModal,
   position = MAILBOX_POSITION,
-  rotationY = 0.42,
+  rotationY = -0.42,
 }: {
   isCardOpen: boolean;
   chompSignal: number;
@@ -1108,8 +1109,8 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     easterEgg: 'A star is shining for you.',
   },
   {
-    position: [2.98, 0.02, 1.92],
-    rotationY: -0.58,
+    position: [-2.86, 0.02, 2.02],
+    rotationY: 0.52,
     boxColor: '#A6228F',
     sheenColor: '#F59CE4',
     ribbonColor: '#FFD166',
@@ -1120,23 +1121,28 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
 
 /**
  * 4. Pillowy Jellycat Amuseables Beady-Eye Plush Gift Box (Sender Easter Egg)
+ * Front iconic gift boxes (index 0 & 1) happily hop & waddle around the tree!
  */
 export function BouncyGiftBox({
   cfg,
   index,
   onShowToast,
   positionOverride,
+  walkLapRef,
 }: {
   cfg: GiftBoxConfig;
   index: number;
   onShowToast: (msg: string) => void;
   positionOverride?: [number, number, number];
+  walkLapRef?: React.MutableRefObject<number>;
 }) {
   const ref = useRef<THREE.Group>(null);
+  const shadowRef = useRef<THREE.Group>(null);
   const bounceRef = useRef(0);
   const boxGeo = useMemo(() => createPillowyBoxGeometry(0.38, 0.34, 0.38), []);
   const velourBump = useMemo(() => getVelourPlushBumpMap(), []);
   const basePos = positionOverride ?? cfg.position;
+  const isWalker = !positionOverride && !!walkLapRef && (index === 0 || index === 1);
 
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
@@ -1146,18 +1152,49 @@ export function BouncyGiftBox({
     }
     const b = bounceRef.current;
     if (ref.current) {
-      const jump = Math.abs(Math.sin(t * 14)) * 0.24 * b;
-      const squash = 1 + Math.sin(t * 28) * 0.1 * b;
-      ref.current.position.y = basePos[1] + jump;
+      let x = basePos[0];
+      let z = basePos[2];
+      let rotY = cfg.rotationY;
+      let walkHop = 0;
+      let waddleZ = 0;
+
+      if (isWalker && walkLapRef) {
+        // Cheerful hopping parade along an outer ring around the Christmas tree
+        const phaseOffset = index === 0 ? -0.58 : 0.62;
+        const angle = phaseOffset - walkLapRef.current * 0.24;
+        const r = 2.48;
+        x = Math.sin(angle) * r;
+        z = 0.08 + Math.cos(angle) * r;
+        rotY = angle - Math.PI / 2;
+        const stepPhase = walkLapRef.current * 4.8 + index * 2.1;
+        walkHop = Math.abs(Math.sin(stepPhase)) * 0.11;
+        waddleZ = Math.sin(stepPhase) * 0.09;
+      }
+
+      const jump = Math.abs(Math.sin(t * 14)) * 0.24 * b + walkHop;
+      const squash = 1 + Math.sin(t * 28) * 0.1 * b + (walkHop > 0.02 ? 0.04 : -0.025);
+      ref.current.position.set(x, basePos[1] + jump, z);
+      ref.current.rotation.set(0, rotY, waddleZ);
       ref.current.scale.set(
         cfg.scale * (2 - squash),
         cfg.scale * squash,
         cfg.scale * (2 - squash)
       );
+      if (shadowRef.current) {
+        shadowRef.current.position.set(x, 0.048, z);
+        const s = Math.max(0.68, 1 - walkHop * 1.8);
+        shadowRef.current.scale.setScalar(s);
+      }
     }
   });
 
   return (
+    <>
+    {isWalker && (
+      <group ref={shadowRef} position={[basePos[0], 0.048, basePos[2]]}>
+        <Contact at={[0, 0, 0]} w={0.84} h={0.72} strength={0.62} />
+      </group>
+    )}
     <group
       ref={ref}
       position={basePos}
@@ -1228,6 +1265,7 @@ export function BouncyGiftBox({
         <PropStitchedSmile position={[0, -0.02, 0.004]} width={0.048} drop={0.02} thickness={0.0045} />
       </group>
     </group>
+    </>
   );
 }
 
@@ -1291,10 +1329,20 @@ function FeltWoodenFence() {
 
 export function SceneProps({
   isCardOpen,
+  paused = false,
   mailboxChompSignal,
   onOpenWishModal,
   onShowToast,
 }: ScenePropsConfig) {
+  const giftLapRef = useRef(0);
+  useFrame((_, dt) => {
+    if (!isCardOpen) {
+      giftLapRef.current = 0;
+    } else if (!paused) {
+      giftLapRef.current += Math.min(0.08, dt);
+    }
+  });
+
   const lampPositions: [number, number, number][] = [
     [-3.35, 0.02, 2.35],
     [3.35, 0.02, 2.35],
@@ -1324,6 +1372,7 @@ export function SceneProps({
           key={idx}
           cfg={cfg}
           index={idx}
+          walkLapRef={giftLapRef}
           onShowToast={onShowToast}
         />
       ))}

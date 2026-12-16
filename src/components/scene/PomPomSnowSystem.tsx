@@ -9,9 +9,11 @@ interface PomPomSnowSystemProps {
   onShowToast: (msg: string) => void;
 }
 
-const FINE = 2400;
-const LARGE = 670;
-const SNOW_COUNT = FINE + LARGE + 100; // last 100 are dedicated cloud flurries
+const FINE_DESKTOP = 1900;
+const LARGE_DESKTOP = 480;
+const FINE_MOBILE = 1150;
+const LARGE_MOBILE = 280;
+const BURST_COUNT = 80;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -143,8 +145,11 @@ export function PomPomSnowSystem({
   const burstCenterRef = useRef(new THREE.Vector3(0, 5, 0));
   const cloudBounceRefs = useRef<number[]>([0, 0, 0]);
   const cloudGroupRefs = useRef<Array<THREE.Group | null>>([]);
-  const { gl } = useThree();
-  const reduced=useMemo(()=>window.matchMedia('(prefers-reduced-motion: reduce)'),[]);
+  const { gl, size } = useThree();
+  const isCompact = size.width < 761;
+  const fineCount = isCompact ? FINE_MOBILE : FINE_DESKTOP;
+  const largeCount = isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
+  const snowCount = fineCount + largeCount + BURST_COUNT;
 
   // Shared puff geometries for the dreamy hazy wool-felt clouds
   const cloudPuffs = useMemo(
@@ -160,24 +165,25 @@ export function PomPomSnowSystem({
 
   const { geometry, uniforms } = useMemo(() => {
     const geo = new THREE.BufferGeometry();
-    const positions = new Float32Array(SNOW_COUNT * 3);
-    const sizes = new Float32Array(SNOW_COUNT);
-    const phases = new Float32Array(SNOW_COUNT);
-    const speeds = new Float32Array(SNOW_COUNT);
+    const positions = new Float32Array(snowCount * 3);
+    const sizes = new Float32Array(snowCount);
+    const phases = new Float32Array(snowCount);
+    const speeds = new Float32Array(snowCount);
 
-    const kinds=new Float32Array(SNOW_COUNT);
-    for(let i=0;i<SNOW_COUNT;i++){
-      const burst=i>=FINE+LARGE, large=i>=FINE;
-      const far=!burst && i%4!==0;
-      kinds[i]=burst?2:large?1:0;
-      positions[i*3]=(Math.random()-.5)*(burst?1.65:far?40:20);
-      positions[i*3+1]=Math.random()*(far?29:10);
-      positions[i*3+2]=burst?Math.random()-.5:far?-4-Math.random()*7:-2.82+Math.random()*1.42;
-      sizes[i]=large?9+Math.random()*12:3.2+Math.random()*4.3;
-      phases[i]=Math.random()*Math.PI*2;
-      speeds[i]=burst?1.32+Math.random()*1.6:large?.76+Math.random()*.62:.32+Math.random()*.41;
+    const kinds = new Float32Array(snowCount);
+    for (let i = 0; i < snowCount; i++) {
+      const burst = i >= fineCount + largeCount;
+      const large = i >= fineCount;
+      const far = !burst && i % 4 !== 0;
+      kinds[i] = burst ? 2 : large ? 1 : 0;
+      positions[i * 3] = (Math.random() - 0.5) * (burst ? 1.65 : far ? 38 : 18);
+      positions[i * 3 + 1] = Math.random() * (far ? 29 : 10);
+      positions[i * 3 + 2] = burst ? Math.random() - 0.5 : far ? -4 - Math.random() * 7 : -2.82 + Math.random() * 1.42;
+      sizes[i] = large ? 8 + Math.random() * 10 : 3.0 + Math.random() * 3.8;
+      phases[i] = Math.random() * Math.PI * 2;
+      speeds[i] = burst ? 1.25 + Math.random() * 1.4 : large ? 0.62 + Math.random() * 0.48 : 0.3 + Math.random() * 0.34;
     }
-    geo.setAttribute('aKind',new THREE.BufferAttribute(kinds,1));
+    geo.setAttribute('aKind', new THREE.BufferAttribute(kinds, 1));
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
     geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
@@ -191,17 +197,18 @@ export function PomPomSnowSystem({
     };
 
     return { geometry: geo, uniforms: u };
-  }, []);
+  }, [snowCount, fineCount, largeCount]);
 
   useFrame((_, delta) => {
-    const dt = reduced.matches ? 0 : Math.min(.15,delta);
-    const t = uniforms.uTime.value += dt;
+    // Gentle continuous snowfall always animates smoothly (never freezes!)
+    const dt = Math.min(0.08, delta);
+    const t = (uniforms.uTime.value += dt);
     uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
 
     if (burstStrengthRef.current > 0) {
       burstStrengthRef.current = Math.max(0, burstStrengthRef.current - dt * 0.45);
     }
-    uniforms.uBurstStrength.value = reduced.matches ? 0 : burstStrengthRef.current;
+    uniforms.uBurstStrength.value = burstStrengthRef.current;
     uniforms.uBurstCenter.value.copy(burstCenterRef.current);
 
     CLOUDS.forEach((c, idx) => {

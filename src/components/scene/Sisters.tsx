@@ -273,40 +273,81 @@ export function Elisa({toast,flying=false,startedAt}:{toast:Toast;flying?:boolea
     const now=performance.now();
     start.current??=now;
     const t=Math.max(0,(now-(startedAt??start.current))*.001);
-    const u=Math.min(t/4.25,1), phase=t*4*Math.PI, beat=Math.sin(phase);
-    const release=ease(t,2.57,3.14);
-    const look=phrase(t,1.42,1.99,2.62,3.17);
+    const totalRun=9.5;
+    const u=Math.min(t/totalRun,1);
+    const release=ease(t,2.85,3.45);
+    const look=phrase(t,1.55,2.25,3.05,3.75);
+    let strideSpeed=1;
+    let greeting=0;
     if(!flying){
-      // Eight shoes per two seconds. Each planted foot crosses under the hip.
-      const x=direction*(2*u-1)*3.14;
-      const z=2.94-.014*x*x;
-      const scale=.71*phrase(u,0,.085,.915,1);
-      const hop=.086*beat*beat;
+      // Scenic 9.5s showcase loop around the card so viewers can admire ELISA's tulle dress,
+      // wavy hair & Gelatoni purse, slowing gently in front before running into the Christmas tree!
+      const orbitP=ease(t,0,7.8);
+      // Pause/slow gently near front-center (t ~ 3.2..5.0s) so she faces the viewer and waves!
+      greeting=phrase(t,2.9,3.5,4.7,5.3);
+      const enterTree=ease(t,7.6,9.45);
+
+      const startAngle=direction<0 ? -Math.PI*.72 : Math.PI*.72;
+      const endAngle=direction<0 ? Math.PI*.62 : -Math.PI*.62;
+      const angle=startAngle+(endAngle-startAngle)*orbitP;
+      const ringR=2.74*(1-enterTree*0.92);
+      const x=Math.sin(angle)*ringR;
+      const z=0.12+Math.cos(angle)*ringR;
+
+      // Tangent direction along the arc, blending smoothly to face camera during front pause,
+      // then facing inward toward the tree center as she runs inside!
+      const walkYaw=direction<0 ? angle+Math.PI/2 : angle-Math.PI/2;
+      const cameraYaw=Math.atan2(-x*0.35, 3.6);
+      const treeYaw=Math.atan2(-x, 0.08-z);
+      const yaw=walkYaw*(1-greeting-enterTree)+cameraYaw*greeting+treeYaw*enterTree;
+
+      strideSpeed=Math.max(0.18, 1-greeting*0.78);
+      const fadeIn=ease(t,0,0.65);
+      const vanishInTree=1-ease(t,8.55,9.48);
+      const scale=0.82*fadeIn*vanishInTree;
+      const runPhase=t*2.85*Math.PI;
+      const beat=Math.sin(runPhase)*strideSpeed;
+      const hop=0.068*beat*beat;
+
       root.current.position.set(x,.032+scale*(.274+hop),z);
-      root.current.rotation.set(.12,direction*1.31+.07*x,-direction*.038);
-      root.current.scale.setScalar(scale);
+      root.current.rotation.set(.07*(1-greeting), yaw, -direction*.025*(1-greeting));
+      root.current.scale.setScalar(Math.max(0.0001,scale));
       if(shadow.current){
-        shadow.current.position.set(x,.025,z);
+        shadow.current.position.set(x,.028,z);
         shadow.current.scale.setScalar(scale*(1-hop*2));
       }
       powder.current?.children.forEach((flake,i)=>{
-        const life=(t*4+i*.077)%1;
-        flake.position.set(x-direction*(.09+life*(.28+.035*i)),.046+(.1+.018*i)*4*life*(1-life),z+.12*Math.sin(i*12)*life);
-        flake.scale.setScalar(scale*(1-life)*.042);
+        const life=(t*2.8+i*.11)%1;
+        const burst=enterTree>0.1 ? (0.45+enterTree*0.9) : 0.25;
+        const ang=i*0.72+t*2.1;
+        flake.position.set(
+          x+Math.cos(ang)*burst*life,
+          .06+(.14+.03*i)*4*life*(1-life)+enterTree*0.45*life,
+          z+Math.sin(ang)*burst*life
+        );
+        flake.scale.setScalar(Math.max(0.001, scale*(1-life)*(0.036+enterTree*0.03)));
       });
     }
-    head.current.rotation.set(flying?.18*look:-.095,flying?-.42*look:-direction*.45*phrase(t,1.25,1.73,2.21,2.57),
-      flying?.12*Math.sin(t*3):.063*beat);
-    skirt.current.rotation.x=flying?.12+.05*Math.sin(5*t):.065*beat;
-    bag.current.rotation.z=-.1+(flying?.13*Math.sin(t*5):.16*Math.sin(phase-.65));
-    bag.current.position.y=.314+(flying?.016*Math.sin(5*t):.026*beat*beat);
+    const walkPhase=t*2.85*Math.PI;
+    const beat=Math.sin(walkPhase)*strideSpeed;
+    head.current.rotation.set(
+      flying?.18*look : -.05+0.04*greeting,
+      flying?-.42*look : 0.14*Math.sin(t*2.4)*greeting,
+      flying?.12*Math.sin(t*3) : .05*beat + 0.09*Math.sin(t*4)*greeting
+    );
+    skirt.current.rotation.x=flying?.12+.05*Math.sin(5*t):.055*beat;
+    bag.current.rotation.z=-.1+(flying?.13*Math.sin(t*5):.13*Math.sin(walkPhase-.65));
+    bag.current.position.y=.314+(flying?.016*Math.sin(5*t):.02*beat*beat);
     sides.forEach((d,i)=>{
       legs.current[i].rotation.x=flying?.53-.35*look+d*.23*Math.cos(t*5):
-        d*.61*beat+.36*Math.max(0,-d*Math.cos(phase))**2;
+        (d*.52*beat+.24*Math.max(0,-d*Math.cos(walkPhase))**2)*(1-greeting*0.85);
+      // Friendly wave while greeting at front-center, or graceful carrying pose when flying
+      const waveRight=d>0 && greeting>0.05 ? greeting*(1.75+0.35*Math.sin(t*11)) : 0;
       arms.current[i].rotation.z=flying?d*(d<0?Math.PI/2-.83*release:
-        1.12+.18*Math.cos(t*6)+release*(.92+.4*Math.sin(14*t))):d*.42;
-      arms.current[i].rotation.x=flying?-.09:-d*.68*beat;
+        1.12+.18*Math.cos(t*6)+release*(.92+.4*Math.sin(14*t))):d*.38 + waveRight;
+      arms.current[i].rotation.x=flying?-.09:(-d*.54*beat)*(1-greeting*0.85) - waveRight*0.25;
     });
+    void u;
   },-1);
   return <>
     {!flying&&<>

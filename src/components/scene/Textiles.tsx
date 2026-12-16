@@ -12,14 +12,14 @@ function randomStream(seed:number){
 export function textile(kind: Finish){
   const cached=tiles.get(kind);
   if(cached) return cached;
-  const n=512, data=new Uint8Array(n*n*4), random=randomStream(20261225);
+  const n=256, data=new Uint8Array(n*n*4), random=randomStream(20261225);
   const tau=Math.PI*2;
   const yarn=Array.from({length:n},()=>random()-.5);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const u=x*tau/n,v=y*tau/n, noise=random()-.5;
     const line=x+2*Math.sin(v*3+Math.sin(u*13))+.65*Math.sin(v*11+u*7);
     const k=Math.floor(line), f=line-k;
-    const thread=yarn[k&511]*(1-f)+yarn[(k+1)&511]*f;
+    const thread=yarn[k&255]*(1-f)+yarn[(k+1)&255]*f;
     let h=.90+.19*noise+.01*Math.cos(23*u+Math.sin(27*v));
     if(kind==='yarn') h=.75+.52*thread+.15*noise+.07*Math.cos(55*u+Math.sin(2*v+9*u));
     if(kind==='rib') h=.72+.135*Math.cos(36*u)+.075*Math.cos(72*u)+.24*noise+.06*Math.sin(60*v+Math.sin(36*u));
@@ -55,6 +55,12 @@ export function Fabric({color,finish='nap',size=1}:{color:string;finish?:Finish;
 export function Pile({surface,color,length,count,comb=false}:{
   surface:T.BufferGeometry;color:string;length:number;count:number;comb?:boolean
 }){
+  const effectiveCount = useMemo(() => {
+    const isMobile =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+    return isMobile ? Math.max(120, Math.ceil(count * 0.18)) : Math.min(count, 4200);
+  }, [count]);
   const lines=useMemo(()=>{
     const pos=surface.getAttribute('position'), norm=surface.getAttribute('normal');
     const index=surface.getIndex();
@@ -73,10 +79,10 @@ export function Pile({surface,color,length,count,comb=false}:{
       sum+=b.sub(a).cross(c.sub(a)).length();
       cdf[i]=sum;
     }
-    const rng=randomStream(count+17),p=new T.Vector3(),normal=new T.Vector3(),tip=new T.Vector3();
+    const rng=randomStream(effectiveCount+17),p=new T.Vector3(),normal=new T.Vector3(),tip=new T.Vector3();
     const root=new T.Color(color),shade=new T.Color();
-    const coords=new Float32Array(count*6),colors=new Float32Array(count*6);
-    for(let i=0;i<count;i++){
+    const coords=new Float32Array(effectiveCount*6),colors=new Float32Array(effectiveCount*6);
+    for(let i=0;i<effectiveCount;i++){
       let lo=0,hi=faces-1;
       const pick=rng()*sum;
       while(lo<hi){const j=(lo+hi)>>1;if(cdf[j]<pick)lo=j+1;else hi=j}
@@ -97,13 +103,13 @@ export function Pile({surface,color,length,count,comb=false}:{
     g.setAttribute('position',new T.BufferAttribute(coords,3));
     g.setAttribute('color',new T.BufferAttribute(colors,3));
     return g;
-  },[surface,color,length,count,comb]);
+  },[surface,color,length,effectiveCount,comb]);
   useEffect(()=>()=>lines.dispose(),[lines]);
   // Keep the full fringe for close-ups. Draw a stable subset for the wide card.
   useFrame(({camera,size})=>{
     const pixels=size.height*camera.projectionMatrix.elements[5]/(2*Math.max(camera.position.length(),1));
-    const fraction=T.MathUtils.clamp((pixels-25)/105,.13,1);
-    lines.setDrawRange(0,2*Math.ceil(count*fraction));
+    const fraction=T.MathUtils.clamp((pixels-25)/105,.18,1);
+    lines.setDrawRange(0,2*Math.ceil(effectiveCount*fraction));
   });
   return <lineSegments geometry={lines} raycast={()=>{}} renderOrder={3}>
     <lineBasicMaterial vertexColors transparent depthWrite={false} opacity={comb?.31:.32}/>
