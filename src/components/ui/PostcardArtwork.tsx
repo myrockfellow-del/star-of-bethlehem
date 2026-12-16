@@ -82,17 +82,20 @@ export const CHARACTER_SVG_MARKUP: Record<FriendCharacterId, string> = {
     <circle cx="50" cy="65" r="2.2" fill="#1E1920"/><circle cx="50" cy="73" r="2.2" fill="#1E1920"/>
   </svg>`,
   elisa: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-    <ellipse cx="50" cy="40" rx="22" ry="22" fill="#2D1E24"/>
-    <path d="M29 44 Q25 66 33 76 L67 76 Q75 66 71 44 Z" fill="#2D1E24"/>
+    <ellipse cx="50" cy="39" rx="22" ry="22" fill="#2D1E24"/>
+    <path d="M29 44 Q24 66 32 78 L68 78 Q76 66 71 44 Z" fill="#2D1E24"/>
     <path d="M36 56 L64 56 L72 86 Q50 92 28 86 Z" fill="#FFFDF8" stroke="#E5ECF2" stroke-width="1.5"/>
     <path d="M32 68 Q50 74 68 68 L73 86 Q50 92 27 86 Z" fill="#EAF6FF" fill-opacity="0.65"/>
-    <circle cx="50" cy="38" r="15" fill="#FFF0E2"/>
-    <path d="M35 33 Q48 24 65 34 Q55 21 35 33 Z" fill="#2D1E24"/>
-    <circle cx="44" cy="38" r="2.2" fill="#141019"/><circle cx="43.3" cy="37.3" r="0.7" fill="#FFFFFF"/>
-    <circle cx="56" cy="38" r="2.2" fill="#141019"/><circle cx="55.3" cy="37.3" r="0.7" fill="#FFFFFF"/>
-    <ellipse cx="39" cy="42" rx="3" ry="1.8" fill="#F69B94" fill-opacity="0.7"/>
-    <ellipse cx="61" cy="42" rx="3" ry="1.8" fill="#F69B94" fill-opacity="0.7"/>
-    <path d="M47 44 Q50 46.8 53 44" stroke="#6E352D" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="50" cy="39.5" r="14.8" fill="#FFF0E2"/>
+    <path d="M33.5 37.5 C33.5 22.5, 66.5 22.5, 66.5 37.5 C63 34.5, 58.5 35.8, 54.5 34.8 C52.2 31.8, 49.5 35, 45.2 35.4 C40.5 35.8, 36.8 34.2, 33.5 37.5 Z" fill="#2D1E24"/>
+    <path d="M34 34 Q32.2 43.5 36.5 49.5 Q37.8 42.5 38.2 35.5 Z" fill="#2D1E24"/>
+    <path d="M66 34 Q67.8 43.5 63.5 49.5 Q62.2 42.5 61.8 35.5 Z" fill="#2D1E24"/>
+    <path d="M40 28.2 Q50 25.2 60 28.6" stroke="#5A404B" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55"/>
+    <circle cx="44" cy="40" r="2.2" fill="#141019"/><circle cx="43.3" cy="39.3" r="0.75" fill="#FFFFFF"/>
+    <circle cx="56" cy="40" r="2.2" fill="#141019"/><circle cx="55.3" cy="39.3" r="0.75" fill="#FFFFFF"/>
+    <ellipse cx="39" cy="43.6" rx="3" ry="1.8" fill="#F69B94" fill-opacity="0.72"/>
+    <ellipse cx="61" cy="43.6" rx="3" ry="1.8" fill="#F69B94" fill-opacity="0.72"/>
+    <path d="M47 45.4 Q50 48.2 53 45.4" stroke="#6E352D" stroke-width="1.6" stroke-linecap="round"/>
     <circle cx="66" cy="70" r="8" fill="#99B19E" stroke="#7A9480" stroke-width="1.2"/>
     <polygon points="60,64 62,58 66,63" fill="#99B19E"/><polygon points="72,64 70,58 66,63" fill="#99B19E"/>
     <circle cx="64" cy="70" r="1.2" fill="#0A4B54"/><circle cx="68" cy="70" r="1.2" fill="#0A4B54"/>
@@ -116,37 +119,67 @@ export const CHARACTER_SVG_MARKUP: Record<FriendCharacterId, string> = {
   </svg>`,
 };
 
+export const ORNAMENT_LABELS: Record<OrnamentType, string> = {
+  star: 'Plush Star Ornament',
+  stocking: 'Christmas Stocking Ornament',
+  gift_box: 'Festive Gift Box Ornament',
+  gingerbread: 'Gingerbread Friend Ornament',
+  candy_cane: 'Peppermint Candy Cane Ornament',
+};
+
 export const ORNAMENT_SVG_MARKUP: Record<OrnamentType, string> = {
-  star: FLAT_STAR_SVG_MARKUP,
+  star: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+    <path d="M50 8 V20" stroke="#F4D078" stroke-width="3" stroke-linecap="round"/>
+    <path d="M50 18 L59 38 L81 40 L64 55 L69 77 L50 65 L31 77 L36 55 L19 40 L41 38 Z" fill="#F7C95B" stroke="#FFE599" stroke-width="2.2" stroke-linejoin="round"/>
+    <ellipse cx="40" cy="54" rx="3.2" ry="1.9" fill="#F4969F" fill-opacity="0.72"/>
+    <ellipse cx="60" cy="54" rx="3.2" ry="1.9" fill="#F4969F" fill-opacity="0.72"/>
+    <circle cx="44" cy="49" r="2.4" fill="#141019"/><circle cx="43.3" cy="48.3" r="0.8" fill="#FFFFFF"/>
+    <circle cx="56" cy="49" r="2.4" fill="#141019"/><circle cx="55.3" cy="48.3" r="0.8" fill="#FFFFFF"/>
+    <path d="M46.5 54.5 Q50 58 53.5 54.5" stroke="#241918" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>`,
   stocking: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-    <path d="M50 8 V18" stroke="#E5C158" stroke-width="3" stroke-linecap="round"/>
-    <path d="M36 24 H64 V58 C64 70 55 82 38 82 C26 82 22 73 26 65 C30 58 36 58 36 50 Z" fill="#B81F36"/>
+    <path d="M50 8 V18" stroke="#F4D078" stroke-width="3" stroke-linecap="round"/>
+    <path d="M36 24 H64 V58 C64 70 55 82 38 82 C26 82 22 73 26 65 C30 58 36 58 36 50 Z" fill="#C4213A" stroke="#F6C873" stroke-width="1.5"/>
     <rect x="32" y="18" width="36" height="12" rx="6" fill="#FFF9EE"/>
-    <circle cx="47" cy="48" r="2.4" fill="#120E18"/><circle cx="57" cy="48" r="2.4" fill="#120E18"/>
-    <path d="M49 54 Q52 57 55 54" stroke="#120E18" stroke-width="1.8" stroke-linecap="round"/>
+    <ellipse cx="42" cy="51.5" rx="2.8" ry="1.6" fill="#F69EA8" fill-opacity="0.72"/>
+    <ellipse cx="61" cy="51.5" rx="2.8" ry="1.6" fill="#F69EA8" fill-opacity="0.72"/>
+    <circle cx="46.5" cy="47.5" r="2.3" fill="#120E18"/><circle cx="45.8" cy="46.8" r="0.75" fill="#FFFFFF"/>
+    <circle cx="56.5" cy="47.5" r="2.3" fill="#120E18"/><circle cx="55.8" cy="46.8" r="0.75" fill="#FFFFFF"/>
+    <path d="M48.5 53 Q51.5 56 54.5 53" stroke="#120E18" stroke-width="1.8" stroke-linecap="round"/>
   </svg>`,
   gift_box: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+    <path d="M50 9 V20" stroke="#F4D078" stroke-width="3" stroke-linecap="round"/>
     <rect x="22" y="34" width="56" height="48" rx="10" fill="#25B3A6"/>
     <rect x="19" y="28" width="62" height="14" rx="5" fill="#2BC2B4"/>
     <rect x="46" y="28" width="8" height="54" fill="#FFF6E6"/>
     <rect x="22" y="52" width="56" height="7" fill="#FFF6E6"/>
     <ellipse cx="42" cy="24" rx="9" ry="5" transform="rotate(-18 42 24)" fill="#FFD166"/>
     <ellipse cx="58" cy="24" rx="9" ry="5" transform="rotate(18 58 24)" fill="#FFD166"/>
-    <circle cx="38" cy="58" r="2.4" fill="#120E18"/><circle cx="62" cy="58" r="2.4" fill="#120E18"/>
-    <path d="M46 65 Q50 68 54 65" stroke="#120E18" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="38" cy="59" r="2.4" fill="#120E18"/><circle cx="37.3" cy="58.3" r="0.75" fill="#FFFFFF"/>
+    <circle cx="62" cy="59" r="2.4" fill="#120E18"/><circle cx="61.3" cy="58.3" r="0.75" fill="#FFFFFF"/>
+    <ellipse cx="33.5" cy="63" rx="2.8" ry="1.6" fill="#F4969F" fill-opacity="0.7"/>
+    <ellipse cx="66.5" cy="63" rx="2.8" ry="1.6" fill="#F4969F" fill-opacity="0.7"/>
+    <path d="M46 66 Q50 69.2 54 66" stroke="#120E18" stroke-width="1.8" stroke-linecap="round"/>
   </svg>`,
   gingerbread: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-    <circle cx="50" cy="32" r="16" fill="#A96434"/>
-    <rect x="34" y="46" width="32" height="32" rx="12" fill="#A96434"/>
-    <rect x="18" y="48" width="64" height="12" rx="6" fill="#A96434"/>
-    <circle cx="44" cy="30" r="2.4" fill="#120E18"/><circle cx="56" cy="30" r="2.4" fill="#120E18"/>
-    <path d="M45 36 Q50 40 55 36" stroke="#FFF9EE" stroke-width="2" stroke-linecap="round"/>
+    <path d="M50 7 V16" stroke="#F4D078" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="50" cy="32" r="16" fill="#B56E3B"/>
+    <rect x="34" y="46" width="32" height="32" rx="12" fill="#B56E3B"/>
+    <rect x="18" y="48" width="64" height="12" rx="6" fill="#B56E3B"/>
+    <circle cx="44" cy="30" r="2.4" fill="#120E18"/><circle cx="43.3" cy="29.3" r="0.75" fill="#FFFFFF"/>
+    <circle cx="56" cy="30" r="2.4" fill="#120E18"/><circle cx="55.3" cy="29.3" r="0.75" fill="#FFFFFF"/>
+    <ellipse cx="39" cy="34" rx="2.8" ry="1.6" fill="#F4969F" fill-opacity="0.72"/>
+    <ellipse cx="61" cy="34" rx="2.8" ry="1.6" fill="#F4969F" fill-opacity="0.72"/>
+    <path d="M45 36.5 Q50 40.5 55 36.5" stroke="#FFF9EE" stroke-width="2" stroke-linecap="round"/>
     <circle cx="50" cy="57" r="3" fill="#E63946"/><circle cx="50" cy="68" r="3" fill="#2EC4B6"/>
   </svg>`,
   candy_cane: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+    <path d="M50 8 V20" stroke="#F4D078" stroke-width="3" stroke-linecap="round"/>
     <path d="M36 38 C36 20 64 20 64 38 V82" stroke="#FFF9F0" stroke-width="14" stroke-linecap="round"/>
     <path d="M36 38 C36 20 64 20 64 38 V82" stroke="#D9253B" stroke-width="14" stroke-dasharray="9 11" stroke-linecap="butt"/>
-    <ellipse cx="64" cy="48" rx="9" ry="5" fill="#1B6B54"/>
+    <ellipse cx="56" cy="48" rx="8" ry="4.5" transform="rotate(-18 56 48)" fill="#1D7A5E"/>
+    <ellipse cx="72" cy="48" rx="8" ry="4.5" transform="rotate(18 72 48)" fill="#1D7A5E"/>
+    <circle cx="64" cy="48" r="3.5" fill="#FFD166"/>
   </svg>`,
 };
 

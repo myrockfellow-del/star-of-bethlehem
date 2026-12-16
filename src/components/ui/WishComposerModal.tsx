@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Mail } from 'lucide-react';
 import { WishText } from './ParchmentReaderModal';
 import { Letter } from './Letter';
-import { FlatOrnamentSvg } from './PostcardArtwork';
+import { FlatOrnamentSvg, ORNAMENT_LABELS } from './PostcardArtwork';
 import type { CreateWishInput, WishItem } from '../../types/wish';
 
 export function WishCard({
@@ -29,7 +29,8 @@ export function WishCard({
         <>
           <WishText wish={wish} />
           <div className="wish-ornament-foot">
-            <FlatOrnamentSvg type={wish.ornamentType} size={66} />
+            <FlatOrnamentSvg type={wish.ornamentType} size={70} />
+            <small>{ORNAMENT_LABELS[wish.ornamentType]}</small>
           </div>
           <nav className="pages" aria-label="Browse wishes">
             <button disabled={count < 2} onClick={() => step(-1)}>

@@ -314,10 +314,16 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
 }
 .wish-ornament-foot{
   display:flex;
+  flex-direction:column;
   justify-content:center;
   align-items:center;
+  gap:4px;
   margin:10px auto 2px;
   filter:drop-shadow(0 4px 10px rgba(0,0,0,.25));
+}
+.wish-ornament-foot small{
+  font:italic 12px/1.25 Georgia,serif;
+  opacity:.82;
 }
 
 /* Friend Postcard Typography, Controls & Share Sheet */
