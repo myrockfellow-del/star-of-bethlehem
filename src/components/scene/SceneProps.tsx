@@ -288,8 +288,8 @@ export function NorthPoleMailbox({
   chompSignal,
   onOpenWishModal,
   position = MAILBOX_POSITION,
-  rotationY = -0.46,
-  scale = 1.85,
+  rotationY = -0.52,
+  scale = 3.25,
 }: {
   isCardOpen: boolean;
   chompSignal: number;
@@ -505,7 +505,7 @@ export function NorthPoleMailbox({
       </group>
 
       {isCardOpen && (
-        <Html position={[0, 1.38, 0.08]} center distanceFactor={11}>
+        <Html position={[0, 1.24, 0.08]} center distanceFactor={11}>
           <button
             type="button"
             className="mailbox-cta"
@@ -1292,8 +1292,7 @@ function FeltWoodenFence() {
   const segments: Array<{ pos: [number, number, number]; rotY: number }> = [
     { pos: [-3.85, 0.02, 0.2], rotY: Math.PI / 2 - 0.12 },
     { pos: [-3.65, 0.02, 1.35], rotY: Math.PI / 2 - 0.35 },
-    { pos: [3.85, 0.02, 0.2], rotY: -Math.PI / 2 + 0.12 },
-    { pos: [3.65, 0.02, 1.35], rotY: -Math.PI / 2 + 0.35 },
+    { pos: [3.85, 0.02, -0.15], rotY: -Math.PI / 2 + 0.12 },
   ];
 
   return (
@@ -1356,7 +1355,6 @@ export function SceneProps({
 
   const lampPositions: [number, number, number][] = [
     [-3.35, 0.02, 2.35],
-    [3.35, 0.02, 2.35],
     [-2.76, 0.02, -1.25],
     [2.76, 0.02, -1.25],
   ];

@@ -81,5 +81,5 @@ export const TREE_ORNAMENT_SLOTS: TreeSlotConfig[] = [
   { slotIndex: 9, tier: 'lower', position: [-1.22, 1.35, .98] },
 ];
 
-export const MAILBOX_POSITION: [number, number, number] = [2.98, 0, 1.92];
+export const MAILBOX_POSITION: [number, number, number] = [3.42, 0, 2.08];
 export const TREE_CENTER: [number, number, number] = [0, 0, 0.02];
