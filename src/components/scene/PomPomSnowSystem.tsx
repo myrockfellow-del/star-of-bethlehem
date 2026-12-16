@@ -10,13 +10,13 @@ interface PomPomSnowSystemProps {
   onShowToast: (msg: string) => void;
 }
 
-const FINE_DESKTOP = 1750;
-const LARGE_DESKTOP = 440;
-const FG_DESKTOP = 52;
-const FINE_MOBILE = 1050;
-const LARGE_MOBILE = 260;
-const FG_MOBILE = 36;
-const BURST_COUNT = 80;
+const FINE_DESKTOP = 720;
+const LARGE_DESKTOP = 170;
+const FG_DESKTOP = 24;
+const FINE_MOBILE = 420;
+const LARGE_MOBILE = 105;
+const FG_MOBILE = 16;
+const BURST_COUNT = 70;
 
 const vertexShader = /* glsl */ `
   attribute float aSize;
@@ -39,11 +39,11 @@ const vertexShader = /* glsl */ `
     float height = mix(mix(10.0, 29.0, outside), 13.0, fg);
     float h = mod(pos.y - uTime * aSpeed, height);
     pos.y = h - outside * 15.0 - fg * 2.8;
-    float wind = sin(uTime * 0.75 + aPhase + h * 0.28);
-    pos.x += (0.18 + 0.34 * large + 0.48 * fg) * wind + 0.26 * sin(uTime * 0.38 + h * 0.24);
-    pos.z += 0.14 * cos(uTime * 0.66 + aPhase * 1.3);
+    float wind = sin(uTime * 0.42 + aPhase + h * 0.24);
+    pos.x += (0.22 + 0.38 * large + 0.54 * fg) * wind + 0.28 * sin(uTime * 0.22 + h * 0.2);
+    pos.z += 0.15 * cos(uTime * 0.36 + aPhase * 1.3);
     float fade = smoothstep(0.1, 0.9, h) * (1.0 - smoothstep(height - 1.4, height, h));
-    vAlpha = fade * mix(mix(0.95, 0.9, large), 0.72, fg) * (0.9 + 0.1 * sin(uTime * 1.7 + aPhase));
+    vAlpha = fade * mix(mix(0.88, 0.84, large), 0.64, fg) * (0.9 + 0.1 * sin(uTime * 1.1 + aPhase));
     // Additional flakes start at the tapped cloud. The continuous snowfall never resets.
     if (aKind > 1.5 && aKind < 2.5) {
       float age = (1.6 - uBurstStrength) / 0.45;
@@ -99,7 +99,7 @@ const fragmentShader = /* glsl */ `
     vec3 haloColor = mix(vec3(0.86, 0.94, 1.0), vec3(1.0, 0.95, 0.84), 0.34);
     float intensity = clamp(core * 0.92 + halo, 0.0, 1.0);
     vec3 col = mix(haloColor, coreColor, clamp(core * 1.1, 0.0, 1.0));
-    float alphaGain = vKind > 1.5 ? 0.62 : 0.84;
+    float alphaGain = vKind > 1.5 ? 0.52 : 0.74;
     gl_FragColor = vec4(col, clamp(intensity * vAlpha * alphaGain, 0.0, 1.0));
   }
 `;
@@ -177,9 +177,9 @@ export function PomPomSnowSystem({
     () => typeof window !== 'undefined' && window.innerWidth < 761,
     []
   );
-  const fineCount = lite ? 520 : isCompact ? FINE_MOBILE : FINE_DESKTOP;
-  const largeCount = lite ? 140 : isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
-  const fgCount = lite ? 24 : isCompact ? FG_MOBILE : FG_DESKTOP;
+  const fineCount = lite ? 240 : isCompact ? FINE_MOBILE : FINE_DESKTOP;
+  const largeCount = lite ? 65 : isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
+  const fgCount = lite ? 12 : isCompact ? FG_MOBILE : FG_DESKTOP;
   const snowCount = fineCount + largeCount + BURST_COUNT + fgCount;
 
   // Shared puff geometries for the dreamy hazy wool-felt clouds
@@ -213,16 +213,16 @@ export function PomPomSnowSystem({
         positions[i * 3] = (Math.random() - 0.5) * 12.5;
         positions[i * 3 + 1] = Math.random() * 13.0;
         positions[i * 3 + 2] = 3.8 + Math.random() * 3.8;
-        sizes[i] = 14.5 + Math.random() * 10.5;
+        sizes[i] = 13.5 + Math.random() * 9.5;
         phases[i] = Math.random() * Math.PI * 2;
-        speeds[i] = 0.95 + Math.random() * 0.65;
+        speeds[i] = 0.42 + Math.random() * 0.32;
       } else {
         positions[i * 3] = (Math.random() - 0.5) * (burst ? 1.65 : far ? 38 : 18);
         positions[i * 3 + 1] = Math.random() * (far ? 29 : 10);
         positions[i * 3 + 2] = burst ? Math.random() - 0.5 : far ? -4 - Math.random() * 7 : -2.82 + Math.random() * 1.42;
-        sizes[i] = large ? 8.5 + Math.random() * 9.5 : 3.2 + Math.random() * 3.8;
+        sizes[i] = large ? 8.2 + Math.random() * 8.5 : 3.2 + Math.random() * 3.5;
         phases[i] = Math.random() * Math.PI * 2;
-        speeds[i] = burst ? 1.55 + Math.random() * 1.4 : large ? 1.15 + Math.random() * 0.75 : 0.85 + Math.random() * 0.65;
+        speeds[i] = burst ? 1.05 + Math.random() * 0.85 : large ? 0.52 + Math.random() * 0.36 : 0.38 + Math.random() * 0.3;
       }
     }
     geo.setAttribute('aKind', new THREE.BufferAttribute(kinds, 1));

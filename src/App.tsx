@@ -329,7 +329,7 @@ export function App() {
   };
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden">
+    <div className="fixed inset-0 h-full w-full overflow-hidden">
       {/* ===== 3D WEBGL POP-UP CARD CANVAS ===== */}
       <QuestTap.Provider value={quests.tap}>
       <Cues.Provider value={cast}>

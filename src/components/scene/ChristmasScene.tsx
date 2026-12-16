@@ -93,13 +93,55 @@ function CameraRig({
   selectedWish: WishItem | null;
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const { camera, size } = useThree();
-  const aspect=size.width/size.height;
-  const fit=Math.max(1,Math.min(1.45,1+.26*aspect)/aspect);
-  useEffect(() => { hasUnlockedRef.current = false }, [fit]);
+  const { camera, size, setSize } = useThree();
+  const aspect = Math.max(0.25, size.width / Math.max(1, size.height));
+  const fit = Math.max(1, Math.min(1.45, 1 + 0.26 * aspect) / aspect);
   const hasUnlockedRef = useRef(false);
   const targetLook = useRef(new THREE.Vector3(0, 0.12, 0));
   const targetCamPos = useRef(new THREE.Vector3(0, 0.15, 11.4));
+
+  useEffect(() => {
+    hasUnlockedRef.current = false;
+  }, [fit]);
+
+  // iOS Safari / Chrome orientationchange recovery:
+  // Re-syncs R3F canvas dimensions, camera aspect, scroll offset, and OrbitControls
+  // across the ~300ms iOS rotation animation so Portrait <-> Landscape ALWAYS recovers cleanly!
+  useEffect(() => {
+    const timers: number[] = [];
+    const syncViewport = () => {
+      window.scrollTo(0, 0);
+      const w = Math.round(document.documentElement.clientWidth || window.innerWidth);
+      const h = Math.round(document.documentElement.clientHeight || window.innerHeight);
+      if (w > 0 && h > 0) {
+        setSize(w, h);
+        if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+          const persp = camera as THREE.PerspectiveCamera;
+          persp.aspect = w / h;
+          persp.updateProjectionMatrix();
+        }
+        hasUnlockedRef.current = false;
+        controlsRef.current?.update();
+      }
+    };
+    const handleRotate = () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.length = 0;
+      syncViewport();
+      timers.push(window.setTimeout(syncViewport, 120));
+      timers.push(window.setTimeout(syncViewport, 350));
+      timers.push(window.setTimeout(syncViewport, 620));
+    };
+    window.addEventListener('orientationchange', handleRotate);
+    window.addEventListener('resize', handleRotate);
+    window.visualViewport?.addEventListener('resize', handleRotate);
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      window.removeEventListener('orientationchange', handleRotate);
+      window.removeEventListener('resize', handleRotate);
+      window.visualViewport?.removeEventListener('resize', handleRotate);
+    };
+  }, [camera, setSize]);
 
   useEffect(()=>{if(!selectedWish)targetLook.current.set(0,1.86,-.15)},[selectedWish]);
 
@@ -218,6 +260,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
       <Canvas
         shadows={lite ? false : 'soft'}
         dpr={[1, lite ? 1.25 : compact ? 1.7 : 2]}
+        resize={{ scroll: false, debounce: { scroll: 0, resize: 0 } }}
         frameloop={props.isModalOpen?"demand":"always"}
         camera={{ position: [0, 0.15, 11.3], fov: 40, near: 0.1, far: 120 }}
         gl={{
