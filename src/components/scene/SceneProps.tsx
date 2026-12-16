@@ -300,6 +300,7 @@ export function NorthPoleMailbox({
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const flapRef = useRef<THREE.Group>(null);
+  const flagRef = useRef<THREE.Group>(null);
   const leftLegRef = useRef<THREE.Group>(null);
   const rightLegRef = useRef<THREE.Group>(null);
   const chompEnergyRef = useRef(0);
@@ -337,27 +338,36 @@ export function NorthPoleMailbox({
 
     if (groupRef.current) {
       const hoverLift = hovered ? 0.075 : 0;
+      const idleHop = Math.abs(Math.sin(t * 2.2)) * 0.048;
       const bounce = Math.abs(Math.sin(t * 10)) * 0.13 * chomp;
       groupRef.current.position.y = THREE.MathUtils.lerp(
         groupRef.current.position.y,
-        position[1] + hoverLift + bounce,
+        position[1] + hoverLift + idleHop + bounce,
         Math.min(1, dt * 8)
       );
-      groupRef.current.scale.setScalar(
-        THREE.MathUtils.lerp(
-          groupRef.current.scale.x,
-          scale * (hovered ? 1.05 : 1 + chomp * 0.06),
-          Math.min(1, dt * 8)
-        )
+      // Cheerful in-place sway & slight turn inviting visitors to send a card
+      groupRef.current.rotation.z = Math.sin(t * 2.2) * 0.058 + Math.sin(t * 11) * 0.04 * chomp;
+      groupRef.current.rotation.y = rotationY + Math.sin(t * 1.15) * 0.08;
+      const baseS = scale * (hovered ? 1.05 : 1 + chomp * 0.06);
+      const breath = Math.sin(t * 4.4) * 0.022;
+      groupRef.current.scale.set(
+        THREE.MathUtils.lerp(groupRef.current.scale.x, baseS * (1 - breath), Math.min(1, dt * 8)),
+        THREE.MathUtils.lerp(groupRef.current.scale.y, baseS * (1 + breath), Math.min(1, dt * 8)),
+        THREE.MathUtils.lerp(groupRef.current.scale.z, baseS * (1 - breath), Math.min(1, dt * 8))
       );
     }
 
     if (flapRef.current) {
-      flapRef.current.rotation.x = chomp > 0.05 ? 0.95 * Math.sin(t * 14) : hovered ? -0.22 : 0;
+      const idlePeek = -Math.pow(Math.max(0, Math.sin(t * 1.35)), 8) * 0.28;
+      flapRef.current.rotation.x = chomp > 0.05 ? 0.95 * Math.sin(t * 14) : hovered ? -0.26 : idlePeek;
+    }
+    if (flagRef.current) {
+      const targetFlag = (hovered ? -0.06 : -0.24) + Math.sin(t * 3.1) * 0.16 + Math.sin(t * 12) * 0.22 * chomp;
+      flagRef.current.rotation.z = THREE.MathUtils.lerp(flagRef.current.rotation.z, targetFlag, Math.min(1, dt * 10));
     }
     if (leftLegRef.current && rightLegRef.current) {
-      leftLegRef.current.rotation.x = 0.22 + Math.sin(t * 2.8) * 0.08;
-      rightLegRef.current.rotation.x = 0.22 + Math.sin(t * 2.8 + Math.PI) * 0.08;
+      leftLegRef.current.rotation.x = 0.18 + Math.sin(t * 4.4) * 0.18;
+      rightLegRef.current.rotation.x = 0.18 + Math.sin(t * 4.4 + Math.PI) * 0.18;
     }
   });
 
@@ -489,7 +499,7 @@ export function NorthPoleMailbox({
       </group>
 
       {/* Side Brass Flag with Glowing Mini Bethlehem Star Tip */}
-      <group position={[0.315, 0.72, 0]} rotation={[0, 0, hovered ? -0.08 : -0.28]}>
+      <group ref={flagRef} position={[0.315, 0.72, 0]} rotation={[0, 0, -0.24]}>
         <mesh position={[0, 0.15, 0]}>
           <cylinderGeometry args={[0.015, 0.015, 0.3, 10]} />
           <meshStandardMaterial color={PALETTE.champagneFoil} metalness={0.72} roughness={0.28} />

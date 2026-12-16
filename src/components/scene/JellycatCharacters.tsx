@@ -58,12 +58,12 @@ export function JellycatCharacters({
         onShowToast={onShowToast}
       />
 
-      {/* 2. 蓬亂長毛黑蹄麋鹿 — sits casually beside the Rockefeller tree with gift box */}
+      {/* 2. 蓬亂長毛黑蹄麋鹿 — trots cheerfully around the Rockefeller tree */}
       <ShaggyDangleReindeer stroll={lap}
         position={[2.28, 0.02, 1.48]}
         rotation={[0, -0.52, 0]}
         scale={0.94}
-        showSideGift
+        showSideGift={false}
         onShowToast={onShowToast}
       />
 
