@@ -126,7 +126,7 @@ export function App() {
       setElisa(false);
       return;
     }
-    const timer = window.setTimeout(() => setElisa(false), 9650);
+    const timer = window.setTimeout(() => setElisa(false), 12300);
     return () => window.clearTimeout(timer);
   }, [elisa, isModalOpen, activeFlight, isCardOpen]);
 
@@ -314,7 +314,12 @@ export function App() {
         mailboxChompSignal={mailboxChompSignal}
         celebrateUntilRef={celebrateUntilRef}
         onSelectWish={(wish) => {if(!activeFlight && !isModalOpen) setSelectedWishId(wish.id)}}
-        onOpenWishModal={() => {if(isCardOpen && !activeFlight && !isModalOpen) setWishComposerOpen(true)}}
+        onOpenWishModal={() => {
+          if (isCardOpen && !activeFlight && !isModalOpen) {
+            setMailboxChompSignal((c) => c + 1);
+            showToast('📮 Send a Christmas card to a friend — coming next!');
+          }
+        }}
         onFlightComplete={handleFlightComplete}
         onShowToast={showToast}
       />
@@ -357,8 +362,8 @@ export function App() {
               : 'Pinch to zoom · Drag to turn'}
         </small>}
         {!quests.playing&&<nav aria-label="Tree actions">
-          <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setWishComposerOpen(true)}}>
-            <Mail size={17}/>Make a wish
+          <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setMailboxChompSignal(c=>c+1);showToast('📮 Send a Christmas card to a friend — coming next!')}}>
+            <Mail size={17}/>Send a card
           </button>
           <button disabled={!!activeFlight||!wishes.length} onClick={()=>{soundFX.playChime(1);if(wishes[0])setSelectedWishId(wishes[0].id)}}>
             <BookOpen size={16}/> Wishes {wishes.length}/{MAX_STORED_WISHES}

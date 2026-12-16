@@ -288,13 +288,15 @@ export function NorthPoleMailbox({
   chompSignal,
   onOpenWishModal,
   position = MAILBOX_POSITION,
-  rotationY = -0.42,
+  rotationY = -0.46,
+  scale = 1.85,
 }: {
   isCardOpen: boolean;
   chompSignal: number;
   onOpenWishModal: () => void;
   position?: [number, number, number];
   rotationY?: number;
+  scale?: number;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const flapRef = useRef<THREE.Group>(null);
@@ -344,7 +346,7 @@ export function NorthPoleMailbox({
       groupRef.current.scale.setScalar(
         THREE.MathUtils.lerp(
           groupRef.current.scale.x,
-          hovered ? 1.06 : 1 + chomp * 0.07,
+          scale * (hovered ? 1.05 : 1 + chomp * 0.06),
           Math.min(1, dt * 8)
         )
       );
@@ -364,6 +366,7 @@ export function NorthPoleMailbox({
       ref={groupRef}
       position={position}
       rotation={[0, rotationY, 0]}
+      scale={scale}
       onClick={(e) => {
         e.stopPropagation();
         soundFX.playChime(3);
@@ -501,11 +504,19 @@ export function NorthPoleMailbox({
         </mesh>
       </group>
 
-      {isCardOpen && hovered && (
-        <Html position={[0, 1.48, 0]} center distanceFactor={8} style={{ pointerEvents: 'none' }}>
-          <div className="animate-pop-bubble whitespace-nowrap rounded-full border border-[#FFD166]/70 bg-[#7B1E26]/95 px-3 py-1 text-xs font-bold text-[#FAF7F2] shadow-lg">
-            Make a wish
-          </div>
+      {isCardOpen && (
+        <Html position={[0, 1.38, 0.08]} center distanceFactor={11}>
+          <button
+            type="button"
+            className="mailbox-cta"
+            onClick={(e) => {
+              e.stopPropagation();
+              soundFX.playChime(3);
+              onOpenWishModal();
+            }}
+          >
+            ✉ Send a card to a friend
+          </button>
         </Html>
       )}
     </group>
@@ -1142,7 +1153,7 @@ export function BouncyGiftBox({
   const boxGeo = useMemo(() => createPillowyBoxGeometry(0.38, 0.34, 0.38), []);
   const velourBump = useMemo(() => getVelourPlushBumpMap(), []);
   const basePos = positionOverride ?? cfg.position;
-  const isWalker = !positionOverride && !!walkLapRef && (index === 0 || index === 1);
+  const isWalker = !positionOverride && !!walkLapRef;
 
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
@@ -1159,16 +1170,16 @@ export function BouncyGiftBox({
       let waddleZ = 0;
 
       if (isWalker && walkLapRef) {
-        // Cheerful hopping parade along an outer ring around the Christmas tree
-        const phaseOffset = index === 0 ? -0.58 : 0.62;
-        const angle = phaseOffset - walkLapRef.current * 0.24;
-        const r = 2.48;
+        // All 4 gift boxes (red, teal, yellow, purple) happily hop & waddle around the tree!
+        const phaseOffset = index * (Math.PI * 0.5) - 0.55;
+        const angle = phaseOffset - walkLapRef.current * 0.3;
+        const r = 2.52;
         x = Math.sin(angle) * r;
         z = 0.08 + Math.cos(angle) * r;
         rotY = angle - Math.PI / 2;
-        const stepPhase = walkLapRef.current * 4.8 + index * 2.1;
-        walkHop = Math.abs(Math.sin(stepPhase)) * 0.11;
-        waddleZ = Math.sin(stepPhase) * 0.09;
+        const stepPhase = walkLapRef.current * 5.6 + index * 1.55;
+        walkHop = Math.abs(Math.sin(stepPhase)) * 0.115;
+        waddleZ = Math.sin(stepPhase) * 0.095;
       }
 
       const jump = Math.abs(Math.sin(t * 14)) * 0.24 * b + walkHop;

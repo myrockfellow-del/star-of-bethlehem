@@ -145,8 +145,12 @@ export function PomPomSnowSystem({
   const burstCenterRef = useRef(new THREE.Vector3(0, 5, 0));
   const cloudBounceRefs = useRef<number[]>([0, 0, 0]);
   const cloudGroupRefs = useRef<Array<THREE.Group | null>>([]);
-  const { gl, size } = useThree();
-  const isCompact = size.width < 761;
+  const matRef = useRef<THREE.ShaderMaterial>(null);
+  const { gl } = useThree();
+  const isCompact = useMemo(
+    () => typeof window !== 'undefined' && window.innerWidth < 761,
+    []
+  );
   const fineCount = isCompact ? FINE_MOBILE : FINE_DESKTOP;
   const largeCount = isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
   const snowCount = fineCount + largeCount + BURST_COUNT;
@@ -181,7 +185,7 @@ export function PomPomSnowSystem({
       positions[i * 3 + 2] = burst ? Math.random() - 0.5 : far ? -4 - Math.random() * 7 : -2.82 + Math.random() * 1.42;
       sizes[i] = large ? 8 + Math.random() * 10 : 3.0 + Math.random() * 3.8;
       phases[i] = Math.random() * Math.PI * 2;
-      speeds[i] = burst ? 1.25 + Math.random() * 1.4 : large ? 0.62 + Math.random() * 0.48 : 0.3 + Math.random() * 0.34;
+      speeds[i] = burst ? 1.55 + Math.random() * 1.4 : large ? 1.15 + Math.random() * 0.75 : 0.85 + Math.random() * 0.65;
     }
     geo.setAttribute('aKind', new THREE.BufferAttribute(kinds, 1));
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -200,16 +204,17 @@ export function PomPomSnowSystem({
   }, [snowCount, fineCount, largeCount]);
 
   useFrame((_, delta) => {
-    // Gentle continuous snowfall always animates smoothly (never freezes!)
+    // Update the live ShaderMaterial uniforms directly via ref so snow ALWAYS falls smoothly!
     const dt = Math.min(0.08, delta);
-    const t = (uniforms.uTime.value += dt);
-    uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
+    const liveU = matRef.current?.uniforms ?? uniforms;
+    const t = (liveU.uTime.value += dt);
+    liveU.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
 
     if (burstStrengthRef.current > 0) {
       burstStrengthRef.current = Math.max(0, burstStrengthRef.current - dt * 0.45);
     }
-    uniforms.uBurstStrength.value = burstStrengthRef.current;
-    uniforms.uBurstCenter.value.copy(burstCenterRef.current);
+    liveU.uBurstStrength.value = burstStrengthRef.current;
+    liveU.uBurstCenter.value.copy(burstCenterRef.current);
 
     CLOUDS.forEach((c, idx) => {
       const grp = cloudGroupRefs.current[idx];
@@ -233,6 +238,7 @@ export function PomPomSnowSystem({
       {/* Delicate Cream Pom-Pom Snow Particles */}
       <points raycast={()=>null} geometry={geometry} frustumCulled={false}>
         <shaderMaterial
+          ref={matRef}
           vertexShader={vertexShader}
           fragmentShader={fragmentShader}
           uniforms={uniforms}

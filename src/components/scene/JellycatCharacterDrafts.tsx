@@ -874,19 +874,20 @@ export function ShaggyDangleReindeer({
     const kick=Math.sin(t*2.2)*.034+.19*nod;
     const route=treeWalk(stroll?.current??0,1);
     const stand=route.stand;
-    const step=Math.sin(route.stride)*route.moving;
+    // Brisk, lively, fluid reindeer trot!
+    const step=Math.sin(route.stride*1.45)*route.moving;
     const bend=1.42*stand;
     if(stroll&&path.current&&puppet.current){
       // Convert the world path into the seated group's axes, leaving the gift at home.
       const dx=route.x-position[0], dz=route.z-position[2];
       const cos=Math.cos(rotation[1]),sin=Math.sin(rotation[1]);
       path.current.position.set((cos*dx-sin*dz)/scale,0,(sin*dx+cos*dz)/scale);
-      puppet.current.position.y=.382*Math.sin(bend)+.036*Math.abs(step);
+      puppet.current.position.y=.382*Math.sin(bend)+.055*Math.abs(step);
       puppet.current.rotation.y=route.yaw-rotation[1];
-      puppet.current.rotation.z=.065*step;
+      puppet.current.rotation.z=.085*step;
     }
-    if(leftLegRef.current)leftLegRef.current.rotation.x=bend+.41*step+kick*(1-.7*stand);
-    if(rightLegRef.current)rightLegRef.current.rotation.x=bend-.41*step-kick*(1-.7*stand);
+    if(leftLegRef.current)leftLegRef.current.rotation.x=bend+.52*step+kick*(1-.7*stand);
+    if(rightLegRef.current)rightLegRef.current.rotation.x=bend-.52*step-kick*(1-.7*stand);
     if(noseMatRef.current){
       noseMatRef.current.emissiveIntensity=.42+.13*Math.sin(2.8*t)+
         1.85*phrase(age,0,.2,1.45,2.16)+.52*phrase(age,.73,.86,.94,1.23);

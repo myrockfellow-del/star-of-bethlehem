@@ -267,87 +267,86 @@ export function Elisa({toast,flying=false,startedAt}:{toast:Toast;flying?:boolea
   const bag=useRef<Group>(null),head=useRef<Group>(null),skirt=useRef<Group>(null);
   const shadow=useRef<Group>(null),powder=useRef<Group>(null);
   const start=useRef<number|null>(null);
+  const stepPhaseRef=useRef(0);
+  const progressRef=useRef(0);
   const direction=useMemo(()=>Math.random()<.5?-1:1,[]);
-  useFrame(()=>{
+  useFrame((_,delta)=>{
     if(!root.current || !head.current || !bag.current || !skirt.current) return;
     const now=performance.now();
     start.current??=now;
+    const dt=Math.min(0.05,delta);
     const t=Math.max(0,(now-(startedAt??start.current))*.001);
-    const totalRun=9.5;
-    const u=Math.min(t/totalRun,1);
     const release=ease(t,2.85,3.45);
     const look=phrase(t,1.55,2.25,3.05,3.75);
-    let strideSpeed=1;
-    let greeting=0;
+    let frontFocus=0;
+    let speedFactor=1;
     if(!flying){
-      // Scenic 9.5s showcase loop around the card so viewers can admire ELISA's tulle dress,
-      // wavy hair & Gelatoni purse, slowing gently in front before running into the Christmas tree!
-      const orbitP=ease(t,0,7.8);
-      // Pause/slow gently near front-center (t ~ 3.2..5.0s) so she faces the viewer and waves!
-      greeting=phrase(t,2.9,3.5,4.7,5.3);
-      const enterTree=ease(t,7.6,9.45);
+      // Smooth 12s full circle starting & ending strictly in the blind spot behind the tree
+      // (angle = ±PI, z ≈ -2.42) at constant natural full scale (zero growing/popping!).
+      const totalRun=12.0;
+      const u=Math.min(t/totalRun,1);
+      // Smooth monotonic angle: travels slower across front (cos(angle) > 0) so viewers can admire
+      // her wavy hair, double tulle skirt & Gelatoni cat purse with silky continuous motion!
+      const frontBell=Math.exp(-Math.pow((u-0.5)/0.22,2));
+      speedFactor=1-0.44*frontBell; // smooth 0.56x..1.0x, strictly positive, zero stutter!
+      progressRef.current=Math.min(1, progressRef.current + (dt/totalRun)*(speedFactor/0.83));
+      const p=progressRef.current;
 
-      const startAngle=direction<0 ? -Math.PI*.72 : Math.PI*.72;
-      const endAngle=direction<0 ? Math.PI*.62 : -Math.PI*.62;
-      const angle=startAngle+(endAngle-startAngle)*orbitP;
-      const ringR=2.74*(1-enterTree*0.92);
-      const x=Math.sin(angle)*ringR;
-      const z=0.12+Math.cos(angle)*ringR;
+      const angle=direction*(-Math.PI + p*2*Math.PI);
+      const nextAngle=direction*(-Math.PI + Math.min(1,p+0.004)*2*Math.PI);
+      const rx=2.72, rz=2.56;
+      const x=Math.sin(angle)*rx;
+      const z=0.14+Math.cos(angle)*rz;
+      const nx=Math.sin(nextAngle)*rx;
+      const nz=0.14+Math.cos(nextAngle)*rz;
+      const yaw=Math.atan2(nx-x, nz-z);
 
-      // Tangent direction along the arc, blending smoothly to face camera during front pause,
-      // then facing inward toward the tree center as she runs inside!
-      const walkYaw=direction<0 ? angle+Math.PI/2 : angle-Math.PI/2;
-      const cameraYaw=Math.atan2(-x*0.35, 3.6);
-      const treeYaw=Math.atan2(-x, 0.08-z);
-      const yaw=walkYaw*(1-greeting-enterTree)+cameraYaw*greeting+treeYaw*enterTree;
+      // Smoothly integrated walk cycle phase so legs/arms NEVER jump when pace slows down!
+      stepPhaseRef.current += dt * (4.4 + 2.8 * speedFactor);
+      const walkSin=Math.sin(stepPhaseRef.current);
+      const walkCos=Math.cos(stepPhaseRef.current);
+      const hop=0.042*walkSin*walkSin;
+      frontFocus=Math.max(0, Math.cos(angle)); // 1.0 when right in front of the tree
 
-      strideSpeed=Math.max(0.18, 1-greeting*0.78);
-      const fadeIn=ease(t,0,0.65);
-      const vanishInTree=1-ease(t,8.55,9.48);
-      const scale=0.82*fadeIn*vanishInTree;
-      const runPhase=t*2.85*Math.PI;
-      const beat=Math.sin(runPhase)*strideSpeed;
-      const hop=0.068*beat*beat;
-
-      root.current.position.set(x,.032+scale*(.274+hop),z);
-      root.current.rotation.set(.07*(1-greeting), yaw, -direction*.025*(1-greeting));
-      root.current.scale.setScalar(Math.max(0.0001,scale));
+      const scale=0.84;
+      root.current.position.set(x, 0.035 + scale*(0.274 + hop), z);
+      root.current.rotation.set(0.05, yaw, -direction*0.025*walkSin);
+      root.current.scale.setScalar(scale);
       if(shadow.current){
-        shadow.current.position.set(x,.028,z);
-        shadow.current.scale.setScalar(scale*(1-hop*2));
+        shadow.current.position.set(x, 0.03, z);
+        shadow.current.scale.setScalar(scale*(1-hop*1.6));
       }
       powder.current?.children.forEach((flake,i)=>{
-        const life=(t*2.8+i*.11)%1;
-        const burst=enterTree>0.1 ? (0.45+enterTree*0.9) : 0.25;
-        const ang=i*0.72+t*2.1;
+        const life=(t*2.4+i*0.111)%1;
         flake.position.set(
-          x+Math.cos(ang)*burst*life,
-          .06+(.14+.03*i)*4*life*(1-life)+enterTree*0.45*life,
-          z+Math.sin(ang)*burst*life
+          x - Math.sin(yaw)*(0.08+life*0.24) + Math.cos(i*7)*0.08*life,
+          0.045 + (0.08+0.015*i)*4*life*(1-life),
+          z - Math.cos(yaw)*(0.08+life*0.24) + Math.sin(i*9)*0.08*life
         );
-        flake.scale.setScalar(Math.max(0.001, scale*(1-life)*(0.036+enterTree*0.03)));
+        flake.scale.setScalar(scale*(1-life)*0.032);
       });
+      // Sweet natural head glance toward the viewer while strolling past the front
+      head.current.rotation.set(-0.04, -direction*0.52*frontFocus, 0.04*walkSin);
+      skirt.current.rotation.x=0.045*walkSin;
+      bag.current.rotation.z=-0.08 + 0.1*Math.sin(stepPhaseRef.current-0.55);
+      bag.current.position.y=0.314 + 0.016*walkSin*walkSin;
+      sides.forEach((d,i)=>{
+        legs.current[i].rotation.x=d*0.46*walkSin + 0.18*Math.max(0,-d*walkCos)**2;
+        arms.current[i].rotation.z=d*0.34;
+        arms.current[i].rotation.x=-d*0.42*walkSin;
+      });
+      return;
     }
-    const walkPhase=t*2.85*Math.PI;
-    const beat=Math.sin(walkPhase)*strideSpeed;
-    head.current.rotation.set(
-      flying?.18*look : -.05+0.04*greeting,
-      flying?-.42*look : 0.14*Math.sin(t*2.4)*greeting,
-      flying?.12*Math.sin(t*3) : .05*beat + 0.09*Math.sin(t*4)*greeting
-    );
-    skirt.current.rotation.x=flying?.12+.05*Math.sin(5*t):.055*beat;
-    bag.current.rotation.z=-.1+(flying?.13*Math.sin(t*5):.13*Math.sin(walkPhase-.65));
-    bag.current.position.y=.314+(flying?.016*Math.sin(5*t):.02*beat*beat);
+    head.current.rotation.set(.18*look,-.42*look,.12*Math.sin(t*3));
+    skirt.current.rotation.x=.12+.05*Math.sin(5*t);
+    bag.current.rotation.z=-.1+.13*Math.sin(t*5);
+    bag.current.position.y=.314+.016*Math.sin(5*t);
     sides.forEach((d,i)=>{
-      legs.current[i].rotation.x=flying?.53-.35*look+d*.23*Math.cos(t*5):
-        (d*.52*beat+.24*Math.max(0,-d*Math.cos(walkPhase))**2)*(1-greeting*0.85);
-      // Friendly wave while greeting at front-center, or graceful carrying pose when flying
-      const waveRight=d>0 && greeting>0.05 ? greeting*(1.75+0.35*Math.sin(t*11)) : 0;
-      arms.current[i].rotation.z=flying?d*(d<0?Math.PI/2-.83*release:
-        1.12+.18*Math.cos(t*6)+release*(.92+.4*Math.sin(14*t))):d*.38 + waveRight;
-      arms.current[i].rotation.x=flying?-.09:(-d*.54*beat)*(1-greeting*0.85) - waveRight*0.25;
+      legs.current[i].rotation.x=.53-.35*look+d*.23*Math.cos(t*5);
+      arms.current[i].rotation.z=d*(d<0?Math.PI/2-.83*release:
+        1.12+.18*Math.cos(t*6)+release*(.92+.4*Math.sin(14*t)));
+      arms.current[i].rotation.x=-.09;
     });
-    void u;
   },-1);
   return <>
     {!flying&&<>
