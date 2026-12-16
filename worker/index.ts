@@ -24,6 +24,60 @@ const DEFAULT_RATE_LIMIT_WINDOW_SEC = 600;
 const VALID_CARD_CHARACTERS = new Set(['santa', 'reindeer', 'snowman', 'elisa', 'charis']);
 const VALID_CARD_THEMES = new Set(['vellum', 'velvet']);
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildOgMetaBlock(og: {
+  title: string;
+  description: string;
+  url: string;
+  image: string;
+}): string {
+  const t = escapeHtml(og.title);
+  const d = escapeHtml(og.description);
+  const u = escapeHtml(og.url);
+  const img = escapeHtml(og.image);
+  return [
+    '<!-- OG_META_START -->',
+    `    <meta name="description" content="${d}" />`,
+    `    <meta property="og:type" content="website" />`,
+    `    <meta property="og:site_name" content="The Christmas Wishing Tree" />`,
+    `    <meta property="og:url" content="${u}" />`,
+    `    <meta property="og:title" content="${t}" />`,
+    `    <meta property="og:description" content="${d}" />`,
+    `    <meta property="og:image" content="${img}" />`,
+    `    <meta property="og:image:type" content="image/jpeg" />`,
+    `    <meta property="og:image:width" content="1200" />`,
+    `    <meta property="og:image:height" content="630" />`,
+    `    <meta name="twitter:card" content="summary_large_image" />`,
+    `    <meta name="twitter:title" content="${t}" />`,
+    `    <meta name="twitter:description" content="${d}" />`,
+    `    <meta name="twitter:image" content="${img}" />`,
+    '    <!-- OG_META_END -->',
+  ].join('\n');
+}
+
+function rewriteHtmlWithOg(
+  html: string,
+  og: { title: string; description: string; url: string; image: string }
+): string {
+  const safeTitle = escapeHtml(og.title);
+  let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);
+  const block = buildOgMetaBlock(og);
+  if (/<!-- OG_META_START -->[\s\S]*?<!-- OG_META_END -->/.test(out)) {
+    out = out.replace(/<!-- OG_META_START -->[\s\S]*?<!-- OG_META_END -->/, block);
+  } else {
+    out = out.replace(/<\/head>/i, `  ${block}\n  </head>`);
+  }
+  return out;
+}
+
 function generateShortId(length = 8): string {
   const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
   const bytes = new Uint8Array(length);
@@ -494,6 +548,63 @@ export default {
 
     if (pathname.startsWith('/api/')) {
       return jsonResponse(404, null);
+    }
+
+    // Dynamic Open Graph tags on "/" for LINE, Facebook, iMessage & Twitter link previews
+    if (
+      env.ASSETS &&
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      (pathname === '/' || pathname === '/index.html')
+    ) {
+      const assetRes = await env.ASSETS.fetch(new Request(new URL('/', url.origin), { method: 'GET' }));
+      if (!assetRes.ok) return assetRes;
+
+      const cardId = url.searchParams.get('card')?.trim() || '';
+      let title = '✦ The Christmas Wishing Tree · Star of Bethlehem';
+      let description =
+        'Tap to unfold your interactive 3D pop-up Christmas card under the Star of Bethlehem.';
+      let ogUrl = `${url.origin}/?openExternalBrowser=1`;
+
+      if (/^[a-zA-Z0-9_-]{4,24}$/.test(cardId)) {
+        try {
+          const cardRow = await env.WISH_DB.prepare(
+            `SELECT to_name AS toName, from_name AS fromName, message
+             FROM friend_cards
+             WHERE id = ?1`
+          )
+            .bind(cardId)
+            .first<{ toName: string; fromName: string; message: string }>();
+          if (cardRow) {
+            const cleanMsg = cardRow.message.replace(/\s+/g, ' ').trim();
+            const snippet = cleanMsg.length > 84 ? `${cleanMsg.slice(0, 83)}…` : cleanMsg;
+            title = `✦ Christmas Card for ${cardRow.toName} · From ${cardRow.fromName}`;
+            description = `“${snippet}” — Tap to unfold your 3D pop-up Christmas card!`;
+            ogUrl = `${url.origin}/?card=${encodeURIComponent(cardId)}&openExternalBrowser=1`;
+          }
+        } catch {
+          // Fall back gracefully to default holiday OG tags if D1 lookup fails
+        }
+      }
+
+      const html = await assetRes.text();
+      const rewritten = rewriteHtmlWithOg(html, {
+        title,
+        description,
+        url: ogUrl,
+        image: `${url.origin}/og-cover.jpg`,
+      });
+
+      const headers = new Headers(assetRes.headers);
+      headers.set('Content-Type', 'text/html; charset=utf-8');
+      headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+      headers.set('X-Content-Type-Options', 'nosniff');
+      headers.delete('Content-Length');
+      headers.delete('ETag');
+
+      return new Response(request.method === 'HEAD' ? null : rewritten, {
+        status: 200,
+        headers,
+      });
     }
 
     if (env.ASSETS) {

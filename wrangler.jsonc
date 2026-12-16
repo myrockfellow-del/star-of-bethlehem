@@ -9,7 +9,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/healthz"]
+    "run_worker_first": ["/", "/index.html", "/api/*", "/healthz"]
   },
   "vars": {
     "RATE_LIMIT_MAX": "5",
