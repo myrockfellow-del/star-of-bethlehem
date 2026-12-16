@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { soundFX } from '../../utils/soundEffects';
 import { FUR_PRESETS, PlushFurMesh } from './PlushFurMesh';
+import { isInAppBrowser } from '../../utils/deviceTier';
 
 interface PomPomSnowSystemProps {
   isCardOpen: boolean;
@@ -156,13 +157,14 @@ export function PomPomSnowSystem({
   const cloudGroupRefs = useRef<Array<THREE.Group | null>>([]);
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const { gl } = useThree();
+  const lite = useMemo(() => isInAppBrowser(), []);
   const isCompact = useMemo(
     () => typeof window !== 'undefined' && window.innerWidth < 761,
     []
   );
-  const fineCount = isCompact ? FINE_MOBILE : FINE_DESKTOP;
-  const largeCount = isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
-  const fgCount = isCompact ? FG_MOBILE : FG_DESKTOP;
+  const fineCount = lite ? 520 : isCompact ? FINE_MOBILE : FINE_DESKTOP;
+  const largeCount = lite ? 140 : isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
+  const fgCount = lite ? 24 : isCompact ? FG_MOBILE : FG_DESKTOP;
   const snowCount = fineCount + largeCount + BURST_COUNT + fgCount;
 
   // Shared puff geometries for the dreamy hazy wool-felt clouds

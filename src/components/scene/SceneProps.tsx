@@ -288,7 +288,7 @@ export function NorthPoleMailbox({
   chompSignal,
   onOpenWishModal,
   position = MAILBOX_POSITION,
-  rotationY = -0.45,
+  rotationY = -0.58,
   scale = 1.0,
 }: {
   isCardOpen: boolean;
@@ -505,7 +505,7 @@ export function NorthPoleMailbox({
       </group>
 
       {isCardOpen && (
-        <Html position={[0, 1.48, 0.08]} center distanceFactor={11}>
+        <Html position={[-0.24, 1.48, 0.08]} center distanceFactor={11}>
           <button
             type="button"
             className="mailbox-cta"

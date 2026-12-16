@@ -1,6 +1,7 @@
 import {useEffect,useMemo} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as T from 'three';
+import { isInAppBrowser } from '../../utils/deviceTier';
 
 type Finish = 'nap'|'yarn'|'rib'|'weave'|'mesh'|'wood';
 const tiles = new Map<Finish,T.DataTexture>();
@@ -56,12 +57,14 @@ export function Fabric({color,finish='nap',size=1,bright=false}:{color:string;fi
 export function Pile({surface,color,length,count,comb=false}:{
   surface:T.BufferGeometry;color:string;length:number;count:number;comb?:boolean
 }){
+  const lite = useMemo(() => isInAppBrowser(), []);
   const effectiveCount = useMemo(() => {
+    if (lite) return 0;
     const isMobile =
       typeof window !== 'undefined' &&
       window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
     return isMobile ? Math.max(120, Math.ceil(count * 0.18)) : Math.min(count, 4200);
-  }, [count]);
+  }, [count, lite]);
   const lines=useMemo(()=>{
     const pos=surface.getAttribute('position'), norm=surface.getAttribute('normal');
     const index=surface.getIndex();
@@ -112,6 +115,7 @@ export function Pile({surface,color,length,count,comb=false}:{
     const fraction=T.MathUtils.clamp((pixels-25)/105,.18,1);
     lines.setDrawRange(0,2*Math.ceil(effectiveCount*fraction));
   });
+  if (lite || effectiveCount === 0) return null;
   return <lineSegments geometry={lines} raycast={()=>{}} renderOrder={3}>
     <lineBasicMaterial vertexColors transparent depthWrite={false} opacity={comb?.31:.32}/>
   </lineSegments>

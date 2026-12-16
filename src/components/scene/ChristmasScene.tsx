@@ -7,6 +7,7 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { PALETTE, TREE_CENTER, TREE_ORNAMENT_SLOTS } from '../../constants/palette';
+import { isInAppBrowser } from '../../utils/deviceTier';
 import type { FlightEvent, WishItem } from '../../types/wish';
 import { PopUpCardBase } from './PopUpCardBase';
 import { RockefellerPlushTree } from './RockefellerPlushTree';
@@ -204,6 +205,7 @@ function FirstFrame({ready}:{ready?:()=>void}){
 }
 
 export function ChristmasScene(props: ChristmasSceneProps) {
+  const lite = useMemo(() => isInAppBrowser(), []);
   const [compact,setCompact]=useState(()=>matchMedia('(max-width: 760px), (pointer: coarse)').matches);
   useEffect(()=>{
     const q=matchMedia('(max-width: 760px), (pointer: coarse)');
@@ -214,15 +216,16 @@ export function ChristmasScene(props: ChristmasSceneProps) {
   return (
     <div className="fixed inset-0 h-full w-full">
       <Canvas
-        shadows="soft"
-        dpr={[1, compact?1.7:2]}
+        shadows={lite ? false : 'soft'}
+        dpr={[1, lite ? 1.25 : compact ? 1.7 : 2]}
         frameloop={props.isModalOpen?"demand":"always"}
         camera={{ position: [0, 0.15, 11.3], fov: 40, near: 0.1, far: 120 }}
         gl={{
-          antialias: true,
+          antialias: !lite,
+          powerPreference: 'high-performance',
           outputColorSpace: THREE.SRGBColorSpace,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.0,
+          toneMappingExposure: lite ? 1.05 : 1.0,
         }}
       >
         {/* Starry Midnight Sky Gradient & Distant Stars */}
@@ -230,7 +233,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
         <Stars
           radius={26}
           depth={16}
-          count={compact?480:900}
+          count={lite ? 240 : compact ? 480 : 900}
           factor={2.6}
           saturation={0.2}
           fade
@@ -271,7 +274,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
           position={[5.25, 7.6, 5.35]}
           intensity={1.58}
           color="#ffebc8"
-          castShadow
+          castShadow={!lite}
           shadow-mapSize-width={compact?1024:2048}
           shadow-mapSize-height={compact?1024:2048}
           shadow-camera-near={1}
@@ -343,15 +346,17 @@ export function ChristmasScene(props: ChristmasSceneProps) {
           selectedWish={props.selectedWish}
         />
 
-        {/* Selective Soft Bloom strictly for emissive Rockefeller bulbs, Bethlehem Star & light stream */}
-        <EffectComposer multisampling={compact?0:2}>
-          <Bloom
-            luminanceThreshold={1.34}
-            mipmapBlur
-            intensity={0.5}
-            radius={0.58}
-          />
-        </EffectComposer>
+        {/* Selective Soft Bloom (skipped inside throttled LINE/in-app WebViews; Halo & emissive lights remain bright!) */}
+        {!lite && (
+          <EffectComposer multisampling={compact?0:2}>
+            <Bloom
+              luminanceThreshold={1.34}
+              mipmapBlur
+              intensity={0.5}
+              radius={0.58}
+            />
+          </EffectComposer>
+        )}
       </Canvas>
     </div>
   );

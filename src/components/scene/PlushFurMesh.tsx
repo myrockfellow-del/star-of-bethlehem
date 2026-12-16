@@ -1,5 +1,6 @@
 import {useThree} from '@react-three/fiber';
 import { Pile, textile } from './Textiles';
+import { isInAppBrowser } from '../../utils/deviceTier';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
@@ -546,9 +547,10 @@ export function PlushFurMesh({
   receiveShadow = true,
 }: PlushFurMeshProps) {
   const instRef = useRef<THREE.InstancedMesh>(null);
+  const lite = useMemo(() => isInAppBrowser(), []);
   const compact=useThree(s=>s.size.width<761);
-  const shellCount=compact?Math.max(4,Math.ceil(preset.shells*.66)):preset.shells;
-  const showPile = !compact && (preset===FUR_PRESETS.creamSherpa || preset===FUR_PRESETS.santaWinePlush ||
+  const shellCount=lite?3:compact?Math.max(4,Math.ceil(preset.shells*.66)):preset.shells;
+  const showPile = !lite && !compact && (preset===FUR_PRESETS.creamSherpa || preset===FUR_PRESETS.santaWinePlush ||
     preset===FUR_PRESETS.reindeerShaggy || preset===FUR_PRESETS.snowmanVelour);
 
   const instancedGeo = useMemo(() => {
@@ -596,14 +598,14 @@ export function PlushFurMesh({
         uTipColor: { value: new THREE.Color(preset.tipColor) },
         uSheenColor: { value: new THREE.Color(preset.sheenColor) },
         uSheenStrength: { value: preset.sheenStrength },
-        uFurLength: { value: compact ? preset.furLength * 0.82 : preset.furLength },
-        uFuzzScale: { value: compact ? preset.fuzzScale * 1.18 : preset.fuzzScale },
-        uFuzzOpacity: { value: compact ? preset.fuzzOpacity * 0.94 : preset.fuzzOpacity },
+        uFurLength: { value: compact || lite ? preset.furLength * 0.82 : preset.furLength },
+        uFuzzScale: { value: compact || lite ? preset.fuzzScale * 1.18 : preset.fuzzScale },
+        uFuzzOpacity: { value: lite ? Math.min(0.55, preset.fuzzOpacity * 1.15) : compact ? preset.fuzzOpacity * 0.94 : preset.fuzzOpacity },
         uCloudContrast: { value: preset.cloudContrast },
         uSoftDrift: { value: preset.softDrift },
       },
     });
-  }, [preset, compact]);
+  }, [preset, compact, lite]);
 
   useEffect(() => {
     return () => {
