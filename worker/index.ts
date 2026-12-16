@@ -591,7 +591,7 @@ export default {
         title,
         description,
         url: ogUrl,
-        image: `${url.origin}/og-cover.jpg?v=2`,
+        image: `${url.origin}/og-cover.jpg?v=3`,
       });
 
       const headers = new Headers(assetRes.headers);
