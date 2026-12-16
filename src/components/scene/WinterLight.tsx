@@ -38,7 +38,7 @@ export function Contact({at,w,h,strength=.55}:{at:Vec3;w:number;h:number;strengt
 // Local y is relative to the unfolded pop-up group. Paper, snow and ice have different heights.
 const contacts:[number,number,number,number,number,number][]=[
   [0,.051,.07,5.4,4.8,.77],
-  [3.42,.014,2.08,2.85,2.2,.74],
+  [3.18,.014,2.02,2.0,1.55,.72],
   [-3.08,.015,.01,1.92,1.42,.55],
   [2.42,.014,1.95,1.22,.58,.58],
   [-3.35,-.011,2.35,.93,.72,.65],
