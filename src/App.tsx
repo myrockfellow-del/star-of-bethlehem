@@ -317,7 +317,7 @@ export function App() {
         onOpenWishModal={() => {
           if (isCardOpen && !activeFlight && !isModalOpen) {
             setMailboxChompSignal((c) => c + 1);
-            showToast('📮 Send a Christmas card to a friend — coming next!');
+            showToast('📮 Send a wish card to a friend — coming next!');
           }
         }}
         onFlightComplete={handleFlightComplete}
@@ -362,8 +362,8 @@ export function App() {
               : 'Pinch to zoom · Drag to turn'}
         </small>}
         {!quests.playing&&<nav aria-label="Tree actions">
-          <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setMailboxChompSignal(c=>c+1);showToast('📮 Send a Christmas card to a friend — coming next!')}}>
-            <Mail size={17}/>Send a card
+          <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);setMailboxChompSignal(c=>c+1);showToast('📮 Send a wish card to a friend — coming next!')}}>
+            <Mail size={17}/>Send a wish card
           </button>
           <button disabled={!!activeFlight||!wishes.length} onClick={()=>{soundFX.playChime(1);if(wishes[0])setSelectedWishId(wishes[0].id)}}>
             <BookOpen size={16}/> Wishes {wishes.length}/{MAX_STORED_WISHES}

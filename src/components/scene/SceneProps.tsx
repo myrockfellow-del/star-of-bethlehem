@@ -515,7 +515,7 @@ export function NorthPoleMailbox({
               onOpenWishModal();
             }}
           >
-            ✉ Send a card to a friend
+            ✉ Send a wish card to a friend
           </button>
         </Html>
       )}
