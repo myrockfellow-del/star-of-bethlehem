@@ -41,13 +41,14 @@ export function textile(kind: Finish){
   return map;
 }
 
-export function Fabric({color,finish='nap',size=1}:{color:string;finish?:Finish;size?:number}){
+export function Fabric({color,finish='nap',size=1,bright=false}:{color:string;finish?:Finish;size?:number;bright?:boolean}){
   const map=textile(finish);
   const wood=finish==='wood', yarn=finish==='yarn', rib=finish==='rib';
-  const sheen=new T.Color(color).lerp(new T.Color('#ffece0'),yarn?.105:rib?.13:.16);
-  return <meshPhysicalMaterial map={map} color={color} bumpMap={map}
-    bumpScale={size*(rib?.003:yarn?.0019:wood?.00048:.00072)} roughness={wood?.46:yarn?.74:.94}
-    sheen={wood?0:yarn?.65:.84} sheenRoughness={yarn?.62:.9} sheenColor={sheen}
+  const sheen=new T.Color(color).lerp(new T.Color('#fff5eb'),bright?.35:yarn?.105:rib?.13:.16);
+  return <meshPhysicalMaterial map={bright?undefined:map} color={color} bumpMap={map}
+    emissive={bright?color:'#000000'} emissiveIntensity={bright?.16:0}
+    bumpScale={size*(rib?.003:yarn?.0019:wood?.00048:bright?.0003:.00072)} roughness={wood?.46:yarn?.74:bright?.84:.94}
+    sheen={wood?0:yarn?.65:.84} sheenRoughness={yarn?.62:.85} sheenColor={sheen}
     side={yarn?T.DoubleSide:T.FrontSide}/>;
 }
 

@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { WinterLight } from "./WinterLight";
+import { Halo, WinterLight } from "./WinterLight";
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
@@ -159,12 +159,36 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
     []
   );
   const foilStarGeo = useMemo(() => createFoilStarGeometry(0.14, 0.042), []);
+  const coverStarPrimaryRayGeo = useMemo(() => {
+    const g = new THREE.ConeGeometry(0.055, 0.56, 4);
+    g.translate(0, 0.28, 0);
+    return g;
+  }, []);
+  const coverStarSecondaryRayGeo = useMemo(() => {
+    const g = new THREE.ConeGeometry(0.042, 0.37, 4);
+    g.translate(0, 0.185, 0);
+    return g;
+  }, []);
+  const coverStarSmileGeo = useMemo(() => {
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(-0.042, 0, 0),
+      new THREE.Vector3(0, -0.024, 0.004),
+      new THREE.Vector3(0.042, 0, 0)
+    );
+    return new THREE.TubeGeometry(curve, 14, 0.0065, 8, false);
+  }, []);
+  const coverStarGroupRef = useRef<THREE.Group>(null);
 
   const warmedFramesRef = useRef(0);
   useFrame(({ clock }) => {
     const p = THREE.MathUtils.clamp(openProgressRef.current, 0, 1);
     const t = clock.getElapsedTime();
     if (p < 0.85) twinkle.value = t;
+    if (coverStarGroupRef.current) {
+      const breathe = 1 + Math.sin(t * 2.2) * 0.045;
+      coverStarGroupRef.current.scale.set(breathe, breathe, 0.14);
+      coverStarGroupRef.current.rotation.z = Math.sin(t * 1.1) * 0.04;
+    }
 
     // Smooth cubic ease for overall card transition
     const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
@@ -394,8 +418,12 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
                   .replace('#include <map_fragment>', `
                     vec2 originalUV = vMapUv;
                     vec2 artUV = originalUV;
+                    // Sample blank velvet below the legacy subtitle and mask old flat printed treetop star
                     if (abs(artUV.x - 0.5) < 0.088 && abs(artUV.y - 0.161) < 0.03) {
                       artUV.y = 0.12;
+                    }
+                    if (abs(artUV.x - 0.5) < 0.068 && artUV.y > 0.818 && artUV.y < 0.938) {
+                      artUV = vec2(0.2, 0.12);
                     }
                     #define vMapUv artUV
                     #define vMetalnessMapUv artUV
@@ -404,20 +432,31 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
                   `)
                   .replace('#include <emissivemap_fragment>', `
                     #include <emissivemap_fragment>
-                    // Three foil stars in the space between the engraved rules.
-                    vec2 uvStar = abs(originalUV - vec2(.5,.161));
+                    // Three lower gold foil stars: gentle staggered slow breathing & warm golden halo glow
+                    vec2 relStar = originalUV - vec2(.5, .161);
+                    float starIdx = relStar.x < -.022 ? 0.0 : (relStar.x > .022 ? 2.0 : 1.0);
+                    vec2 uvStar = abs(relStar);
                     float sideStar = step(.022, uvStar.x);
-                    uvStar.x = abs(uvStar.x - sideStar*.044)*1.42;
-                    float dStar = sqrt(uvStar.x)+sqrt(uvStar.y);
-                    float stamp = 1.-smoothstep(.137,.153,dStar+sideStar*.04);
-                    totalEmissiveRadiance += stamp * vec3(1.3,.76,.18);
+                    uvStar.x = abs(uvStar.x - sideStar * .044) * 1.42;
+                    float dStar = sqrt(uvStar.x) + sqrt(uvStar.y);
+                    float stamp = 1.0 - smoothstep(.134, .154, dStar + sideStar * .04);
+                    float starHalo = (1.0 - smoothstep(.05, .28, dStar + sideStar * .04)) * 0.45;
+                    float starWave = 0.5 + 0.5 * sin(uSparkTime * 1.55 + starIdx * 2.05);
+                    float starGlow = 0.85 + 1.45 * (starWave * starWave);
+                    totalEmissiveRadiance += (stamp + starHalo) * vec3(1.5, .96, .28) * starGlow;
+
+                    // Cover Christmas tree colorful jewel bulbs: silky organic multi-wave twinkle + warm bloom
                     float down = 0.82 - artUV.y;
-                    if (down > 0.0 && down < 0.447 && abs(artUV.x - 0.5) < 0.022 + 0.31 * down) {
-                      // Silky continuous satin shimmer wave (no harsh pixelated grid cells!)
-                      float w1 = 0.5 + 0.5 * sin(uSparkTime * 1.65 + artUV.x * 18.0 + artUV.y * 14.0);
-                      float w2 = 0.5 + 0.5 * sin(uSparkTime * 2.15 - artUV.x * 24.0 + artUV.y * 21.0 + 1.7);
-                      float pulse = mix(w1, w2, 0.5);
-                      totalEmissiveRadiance *= 0.84 + 0.72 * pow(pulse, 2.0);
+                    if (down > 0.0 && down < 0.455 && abs(artUV.x - 0.5) < 0.025 + 0.315 * down) {
+                      float b1 = 0.5 + 0.5 * sin(uSparkTime * 2.4 + artUV.x * 58.0 + artUV.y * 42.0);
+                      float b2 = 0.5 + 0.5 * sin(uSparkTime * 3.1 - artUV.x * 74.0 + artUV.y * 55.0 + 1.9);
+                      float b3 = 0.5 + 0.5 * sin(uSparkTime * 1.8 + (artUV.x + artUV.y) * 34.0 + 3.7);
+                      float twinkleMix = 0.45 * pow(b1, 2.2) + 0.35 * pow(b2, 2.6) + 0.2 * pow(b3, 1.8);
+                      totalEmissiveRadiance *= 1.12 + 1.65 * twinkleMix;
+                    } else if (artUV.y > 0.34 && artUV.y < 0.92) {
+                      // Soft ambient shimmer for surrounding gold cover stars
+                      float bgTwinkle = 0.5 + 0.5 * sin(uSparkTime * 1.4 + artUV.x * 26.0 - artUV.y * 19.0);
+                      totalEmissiveRadiance *= 0.94 + 0.55 * bgTwinkle;
                     }
                   `);
               }}
@@ -425,7 +464,7 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
               metalnessMap={coverMetalMap}
               emissive="#FFFFFF"
               emissiveMap={coverGlow}
-              emissiveIntensity={0.84}
+              emissiveIntensity={1.12}
               metalness={0.64}
               roughness={0.54}
               sheen={0.5}
@@ -434,6 +473,80 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
               bumpScale={0.01}
             />
           </mesh>
+
+          {/* Planarized Jellycat Star of Bethlehem Cover Emblem (matches the 3D tree-topper Star!) */}
+          <group
+            position={[0, 0, -CARD_THICKNESS / 2 - 0.022]}
+            rotation={[Math.PI, 0, 0]}
+          >
+            <group ref={coverStarGroupRef} position={[0, 2.3, 0.02]} scale={[1, 1, 0.14]}>
+              {[0, Math.PI / 2, Math.PI, -Math.PI / 2].map((ang, i) => (
+                <mesh key={`p${i}`} geometry={coverStarPrimaryRayGeo} rotation={[0, 0, ang]}>
+                  <meshStandardMaterial
+                    color="#FFFDF2"
+                    emissive="#FFF2BE"
+                    emissiveIntensity={1.85}
+                    roughness={0.18}
+                    metalness={0.28}
+                    toneMapped={false}
+                  />
+                </mesh>
+              ))}
+              {[Math.PI / 4, (3 * Math.PI) / 4, -(3 * Math.PI) / 4, -Math.PI / 4].map((ang, i) => (
+                <mesh key={`s${i}`} geometry={coverStarSecondaryRayGeo} rotation={[0, 0, ang]}>
+                  <meshStandardMaterial
+                    color="#FFEFA8"
+                    emissive={PALETTE.bethlehemGold}
+                    emissiveIntensity={1.4}
+                    roughness={0.2}
+                    metalness={0.32}
+                    toneMapped={false}
+                  />
+                </mesh>
+              ))}
+              {/* Soft Round Jellycat Plush-Gold Face Medallion */}
+              <mesh position={[0, 0, 0.02]}>
+                <sphereGeometry args={[0.17, 26, 20]} />
+                <meshStandardMaterial
+                  color="#FFF1B8"
+                  emissive="#FFD46B"
+                  emissiveIntensity={0.68}
+                  roughness={0.68}
+                />
+              </mesh>
+              {/* Glossy Black Safety Bead Eyes + Catchlights */}
+              {[-0.056, 0.056].map((ex, i) => (
+                <group key={`e${i}`} position={[ex, 0.018, 0.185]}>
+                  <mesh>
+                    <sphereGeometry args={[0.02, 14, 12]} />
+                    <meshPhysicalMaterial
+                      color="#100D14"
+                      roughness={0.04}
+                      clearcoat={1}
+                      clearcoatRoughness={0.02}
+                    />
+                  </mesh>
+                  <mesh position={[-0.006, 0.007, 0.017]}>
+                    <sphereGeometry args={[0.0055, 8, 8]} />
+                    <meshBasicMaterial color="#FFFFFF" />
+                  </mesh>
+                </group>
+              ))}
+              {/* Rosy Cheeks */}
+              {[-0.088, 0.088].map((cx, i) => (
+                <mesh key={`c${i}`} position={[cx, -0.012, 0.168]} scale={[1.3, 0.8, 0.4]}>
+                  <sphereGeometry args={[0.022, 12, 10]} />
+                  <meshBasicMaterial color="#F2949C" transparent opacity={0.76} />
+                </mesh>
+              ))}
+              {/* Sweet Stitched Smile */}
+              <mesh geometry={coverStarSmileGeo} position={[0, -0.02, 0.186]}>
+                <meshStandardMaterial color="#181412" roughness={0.85} />
+              </mesh>
+            </group>
+            {/* Warm Golden Halo matching the 3D Star of Bethlehem lighting */}
+            <Halo at={[0, 2.3, 0.01]} size={1.85} tint="#ffc255" power={0.38} />
+          </group>
 
           {/* Luxury Illustrated Interior Backdrop: Oatmeal Linen Frame + Midnight Starlit Arch */}
           <mesh position={[0, 0, CARD_THICKNESS / 2 + 0.008]} receiveShadow>

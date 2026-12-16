@@ -9,10 +9,12 @@ interface PomPomSnowSystemProps {
   onShowToast: (msg: string) => void;
 }
 
-const FINE_DESKTOP = 1900;
-const LARGE_DESKTOP = 480;
-const FINE_MOBILE = 1150;
-const LARGE_MOBILE = 280;
+const FINE_DESKTOP = 1750;
+const LARGE_DESKTOP = 440;
+const FG_DESKTOP = 52;
+const FINE_MOBILE = 1050;
+const LARGE_MOBILE = 260;
+const FG_MOBILE = 36;
 const BURST_COUNT = 80;
 
 const vertexShader = /* glsl */ `
@@ -30,28 +32,30 @@ const vertexShader = /* glsl */ `
 
   void main() {
     vec3 pos = position;
-    float large = step(.5, aKind);
+    float large = step(0.5, aKind) * (1.0 - step(2.5, aKind));
+    float fg = step(2.5, aKind);
     float outside = 1.0 - step(-3.1, position.z);
-    float height = mix(10., 29., outside);
-    float h = mod(pos.y - uTime*aSpeed, height);
-    pos.y = h - outside*15.;
-    float wind = sin(uTime*.75+aPhase+h*.28);
-    pos.x += (.18+.33*large)*wind + .28*sin(uTime*.38+h*.24);
-    pos.z += .14*cos(uTime*.66+aPhase*1.3);
-    float fade = smoothstep(.1,.76,h)*(1.-smoothstep(height-1.4,height,h));
-    vAlpha = fade*mix(.76,.60,large)*(.86+.14*sin(uTime*1.7+aPhase));
+    float height = mix(mix(10.0, 29.0, outside), 13.0, fg);
+    float h = mod(pos.y - uTime * aSpeed, height);
+    pos.y = h - outside * 15.0 - fg * 2.8;
+    float wind = sin(uTime * 0.75 + aPhase + h * 0.28);
+    pos.x += (0.18 + 0.34 * large + 0.48 * fg) * wind + 0.26 * sin(uTime * 0.38 + h * 0.24);
+    pos.z += 0.14 * cos(uTime * 0.66 + aPhase * 1.3);
+    float fade = smoothstep(0.1, 0.9, h) * (1.0 - smoothstep(height - 1.4, height, h));
+    vAlpha = fade * mix(mix(0.95, 0.9, large), 0.72, fg) * (0.9 + 0.1 * sin(uTime * 1.7 + aPhase));
     // Additional flakes start at the tapped cloud. The continuous snowfall never resets.
-    if (aKind > 1.5) {
-      float age = (1.6-uBurstStrength)/.45;
-      pos = uBurstCenter + vec3(position.x*(.42+age*.38)+.15*wind,
-        -.13-age*aSpeed,position.z*.27);
-      vAlpha = smoothstep(0.,.16,age)*smoothstep(.2,1.2,pos.y)*smoothstep(0.,.44,uBurstStrength)*.9;
+    if (aKind > 1.5 && aKind < 2.5) {
+      float age = (1.6 - uBurstStrength) / 0.45;
+      pos = uBurstCenter + vec3(position.x * (0.42 + age * 0.38) + 0.15 * wind,
+        -0.13 - age * aSpeed, position.z * 0.27);
+      vAlpha = smoothstep(0.0, 0.16, age) * smoothstep(0.2, 1.2, pos.y) * smoothstep(0.0, 0.44, uBurstStrength) * 0.95;
     }
-    vKind = large;
-    vSpin = aPhase + uTime*(.33+.17*sin(aPhase));
-    vec4 eye = modelViewMatrix*vec4(pos,1.);
-    gl_Position = projectionMatrix*eye;
-    gl_PointSize = aSize*uPixelRatio*clamp(16./max(1.,-eye.z),.62,1.34);
+    vKind = fg > 0.5 ? 2.0 : large;
+    vSpin = aPhase + uTime * (0.33 + 0.17 * sin(aPhase));
+    vec4 eye = modelViewMatrix * vec4(pos, 1.0);
+    gl_Position = projectionMatrix * eye;
+    float depthScale = fg > 0.5 ? clamp(11.0 / max(1.5, -eye.z), 0.95, 1.85) : clamp(16.0 / max(1.0, -eye.z), 0.64, 1.36);
+    gl_PointSize = aSize * uPixelRatio * depthScale;
   }
 `;
 
@@ -60,22 +64,27 @@ const fragmentShader = /* glsl */ `
   varying float vKind;
   varying float vSpin;
   void main(){
-    vec2 p = gl_PointCoord*2.-1.;
+    vec2 p = gl_PointCoord * 2.0 - 1.0;
     float r = length(p);
-    if(r>1. || vAlpha<.005) discard;
+    if (r > 1.0 || vAlpha < 0.005) discard;
     float ink;
-    if(vKind>.5){
-      // Large soft clusters of snow with a luminous core.
-      ink = .74*(1.-smoothstep(.12,.96,r))+.26*(1.-smoothstep(.02,.42,r));
-    }else{
-      // Fold the angle into one of six branches of a tiny ice crystal.
-      float a = abs(mod(atan(p.y,p.x)+vSpin+.523599,1.047198)-.523599);
-      vec2 q = r*vec2(cos(a),sin(a));
-      float branch = 1.-smoothstep(.045,.20,q.y);
-      float twig = (1.-smoothstep(.02,.14,abs(q.y-(q.x-.41))))*(1.-smoothstep(.55,.74,q.x));
-      ink = max(max(branch,twig)*(1.-smoothstep(.73,1.,r)),1.-smoothstep(.16,.49,r));
+    if (vKind > 1.5) {
+      // Soft foreground depth-of-field bokeh snow puff (bright snowy core, gentle feathered rim)
+      ink = 0.58 * (1.0 - smoothstep(0.15, 0.98, r)) + 0.42 * (1.0 - smoothstep(0.0, 0.58, r));
+    } else if (vKind > 0.5) {
+      // Bright crisp winter snow clusters (pure luminous snow-white, zero grey!)
+      ink = 0.72 * (1.0 - smoothstep(0.28, 0.96, r)) + 0.28 * (1.0 - smoothstep(0.0, 0.52, r));
+    } else {
+      // Fold the angle into one of six branches of a crisp bright ice crystal.
+      float a = abs(mod(atan(p.y, p.x) + vSpin + 0.523599, 1.047198) - 0.523599);
+      vec2 q = r * vec2(cos(a), sin(a));
+      float branch = 1.0 - smoothstep(0.06, 0.24, q.y);
+      float twig = (1.0 - smoothstep(0.03, 0.16, abs(q.y - (q.x - 0.41)))) * (1.0 - smoothstep(0.55, 0.76, q.x));
+      ink = max(max(branch, twig) * (1.0 - smoothstep(0.75, 1.0, r)), 1.0 - smoothstep(0.24, 0.58, r));
     }
-    gl_FragColor = vec4(mix(vec3(.84,.93,1.),vec3(1.,.985,.96),vKind),ink*vAlpha);
+    // Pure crisp luminous snow-white (prevents dull grey blending over dark midnight sky!)
+    vec3 snowWhite = mix(vec3(0.97, 0.99, 1.0), vec3(1.0, 1.0, 1.0), step(0.5, vKind));
+    gl_FragColor = vec4(snowWhite, clamp(ink * vAlpha * 1.15, 0.0, 1.0));
   }
 `;
 
@@ -153,7 +162,8 @@ export function PomPomSnowSystem({
   );
   const fineCount = isCompact ? FINE_MOBILE : FINE_DESKTOP;
   const largeCount = isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
-  const snowCount = fineCount + largeCount + BURST_COUNT;
+  const fgCount = isCompact ? FG_MOBILE : FG_DESKTOP;
+  const snowCount = fineCount + largeCount + BURST_COUNT + fgCount;
 
   // Shared puff geometries for the dreamy hazy wool-felt clouds
   const cloudPuffs = useMemo(
@@ -176,16 +186,27 @@ export function PomPomSnowSystem({
 
     const kinds = new Float32Array(snowCount);
     for (let i = 0; i < snowCount; i++) {
-      const burst = i >= fineCount + largeCount;
-      const large = i >= fineCount;
-      const far = !burst && i % 4 !== 0;
-      kinds[i] = burst ? 2 : large ? 1 : 0;
-      positions[i * 3] = (Math.random() - 0.5) * (burst ? 1.65 : far ? 38 : 18);
-      positions[i * 3 + 1] = Math.random() * (far ? 29 : 10);
-      positions[i * 3 + 2] = burst ? Math.random() - 0.5 : far ? -4 - Math.random() * 7 : -2.82 + Math.random() * 1.42;
-      sizes[i] = large ? 8 + Math.random() * 10 : 3.0 + Math.random() * 3.8;
-      phases[i] = Math.random() * Math.PI * 2;
-      speeds[i] = burst ? 1.55 + Math.random() * 1.4 : large ? 1.15 + Math.random() * 0.75 : 0.85 + Math.random() * 0.65;
+      const fg = i >= fineCount + largeCount + BURST_COUNT;
+      const burst = !fg && i >= fineCount + largeCount;
+      const large = !fg && !burst && i >= fineCount;
+      const far = !fg && !burst && i % 4 !== 0;
+      kinds[i] = fg ? 3 : burst ? 2 : large ? 1 : 0;
+      if (fg) {
+        // Sparse larger foreground bokeh snowflakes floating between camera and card for depth!
+        positions[i * 3] = (Math.random() - 0.5) * 12.5;
+        positions[i * 3 + 1] = Math.random() * 13.0;
+        positions[i * 3 + 2] = 3.8 + Math.random() * 3.8;
+        sizes[i] = 14.5 + Math.random() * 10.5;
+        phases[i] = Math.random() * Math.PI * 2;
+        speeds[i] = 0.95 + Math.random() * 0.65;
+      } else {
+        positions[i * 3] = (Math.random() - 0.5) * (burst ? 1.65 : far ? 38 : 18);
+        positions[i * 3 + 1] = Math.random() * (far ? 29 : 10);
+        positions[i * 3 + 2] = burst ? Math.random() - 0.5 : far ? -4 - Math.random() * 7 : -2.82 + Math.random() * 1.42;
+        sizes[i] = large ? 8.5 + Math.random() * 9.5 : 3.2 + Math.random() * 3.8;
+        phases[i] = Math.random() * Math.PI * 2;
+        speeds[i] = burst ? 1.55 + Math.random() * 1.4 : large ? 1.15 + Math.random() * 0.75 : 0.85 + Math.random() * 0.65;
+      }
     }
     geo.setAttribute('aKind', new THREE.BufferAttribute(kinds, 1));
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -201,7 +222,7 @@ export function PomPomSnowSystem({
     };
 
     return { geometry: geo, uniforms: u };
-  }, [snowCount, fineCount, largeCount]);
+  }, [snowCount, fineCount, largeCount, fgCount]);
 
   useFrame((_, delta) => {
     // Update the live ShaderMaterial uniforms directly via ref so snow ALWAYS falls smoothly!

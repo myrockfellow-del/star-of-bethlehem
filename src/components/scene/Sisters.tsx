@@ -11,7 +11,7 @@ import {CatmullRomCurve3, Vector3, SphereGeometry, CylinderGeometry, DoubleSide,
 
 type Vec = [number,number,number];
 type Toast = (name:string)=>void;
-const ink='#191922', hair='#100f19', cream='#fffaf0', skin='#ffceaa', gold='#e8ad4e';
+const ink='#191922', hair='#100f19', cream='#fffaf0', skin='#fff0e2', gold='#e8ad4e';
 const sides=[-1,1];
 const Felt=memo(function Felt({p,r,c,tilt=0,finish='nap'}:{
   p:Vec;r:Vec;c:string;tilt?:number;finish?:'nap'|'rib'|'yarn'
@@ -25,7 +25,7 @@ const Felt=memo(function Felt({p,r,c,tilt=0,finish='nap'}:{
   const area=x*y+y*z+z*x;
   return <mesh position={p} geometry={geometry} rotation-z={tilt} castShadow receiveShadow>
     {glossy ? <meshPhysicalMaterial color={c} roughness={.13} clearcoat={1}/> :
-      <Fabric color={c} finish={wood?'wood':finish} size={Math.min(1,radius*4)}/>}
+      <Fabric color={c} finish={wood?'wood':finish} size={Math.min(1,radius*4)} bright={c===skin}/>}
     {!wood && area>.024 && <Pile surface={geometry} color={c}
       length={c===skin?.0045:finish==='yarn'?.011:.014}
       count={Math.min(11000,Math.ceil(area*31000))} comb={finish==='yarn'}/>}
