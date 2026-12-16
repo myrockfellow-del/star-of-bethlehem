@@ -10,10 +10,10 @@ interface PomPomSnowSystemProps {
   onShowToast: (msg: string) => void;
 }
 
-const FINE_DESKTOP = 720;
+const FINE_DESKTOP = 460;
 const LARGE_DESKTOP = 170;
 const FG_DESKTOP = 24;
-const FINE_MOBILE = 420;
+const FINE_MOBILE = 280;
 const LARGE_MOBILE = 105;
 const FG_MOBILE = 16;
 const BURST_COUNT = 70;
@@ -177,7 +177,7 @@ export function PomPomSnowSystem({
     () => typeof window !== 'undefined' && window.innerWidth < 761,
     []
   );
-  const fineCount = lite ? 240 : isCompact ? FINE_MOBILE : FINE_DESKTOP;
+  const fineCount = lite ? 170 : isCompact ? FINE_MOBILE : FINE_DESKTOP;
   const largeCount = lite ? 65 : isCompact ? LARGE_MOBILE : LARGE_DESKTOP;
   const fgCount = lite ? 12 : isCompact ? FG_MOBILE : FG_DESKTOP;
   const snowCount = fineCount + largeCount + BURST_COUNT + fgCount;
@@ -220,7 +220,7 @@ export function PomPomSnowSystem({
         positions[i * 3] = (Math.random() - 0.5) * (burst ? 1.65 : far ? 38 : 18);
         positions[i * 3 + 1] = Math.random() * (far ? 29 : 10);
         positions[i * 3 + 2] = burst ? Math.random() - 0.5 : far ? -4 - Math.random() * 7 : -2.82 + Math.random() * 1.42;
-        sizes[i] = large ? 8.2 + Math.random() * 8.5 : 3.2 + Math.random() * 3.5;
+        sizes[i] = large ? 8.0 + Math.random() * 7.6 : 7.6 + Math.random() * 6.8;
         phases[i] = Math.random() * Math.PI * 2;
         speeds[i] = burst ? 1.05 + Math.random() * 0.85 : large ? 0.52 + Math.random() * 0.36 : 0.38 + Math.random() * 0.3;
       }
