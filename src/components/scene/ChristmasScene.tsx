@@ -33,7 +33,7 @@ export interface ChristmasSceneProps {
   santaWaveSignal: number;
   mailboxChompSignal: number;
   celebrateUntilRef: React.MutableRefObject<number>;
-  onSelectWish: (wish: WishItem) => void;
+  onSelectWish: (wish: WishItem, openImmediately?: boolean) => void;
   onOpenWishModal: () => void;
   onFlightComplete: (flight: FlightEvent) => void;
   onShowToast: (msg: string) => void;

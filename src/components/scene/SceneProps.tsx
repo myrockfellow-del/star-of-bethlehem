@@ -515,7 +515,7 @@ export function NorthPoleMailbox({
       </group>
 
       {isCardOpen && (
-        <Html position={[-0.24, 1.48, 0.08]} center distanceFactor={11}>
+        <Html position={[0.16, -0.06, 0.34]} center distanceFactor={11}>
           <button
             type="button"
             className="mailbox-cta"

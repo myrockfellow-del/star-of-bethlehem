@@ -242,7 +242,7 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
  .masthead{font-size:16px}
  .village-head{padding:7px}
 }
-.mailbox-cta{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:6px 13px;border-radius:999px;border:1px solid #ffd166c4;background:linear-gradient(155deg,rgba(148,26,46,0.95),rgba(98,14,32,0.95));color:#fff5dc;font:600 12px/1.2 Georgia,serif;letter-spacing:.02em;box-shadow:0 6px 18px rgba(6,10,24,0.55),0 0 12px rgba(255,209,102,0.28);cursor:pointer;animation:floatSlow 2.8s ease-in-out infinite}
+.mailbox-cta{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:4.5px 10px;border-radius:999px;border:1px solid #ffd166c4;background:linear-gradient(155deg,rgba(148,26,46,0.95),rgba(98,14,32,0.95));color:#fff5dc;font:600 9.6px/1.2 Georgia,serif;letter-spacing:.02em;box-shadow:0 5px 14px rgba(6,10,24,0.52),0 0 10px rgba(255,209,102,0.26);cursor:pointer;animation:floatSlow 2.8s ease-in-out infinite}
 .mailbox-cta:hover{transform:scale(1.05);border-color:#ffe599}
 .mobile-author{display:none}
 @media(max-aspect-ratio:3/4) and (min-height:620px){

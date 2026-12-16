@@ -14,7 +14,7 @@ interface TreeWishOrnamentsProps {
   activeFlight: FlightEvent | null;
   isCardOpen: boolean;
   isModalOpen: boolean;
-  onSelectWish: (wish: WishItem) => void;
+  onSelectWish: (wish: WishItem, openImmediately?: boolean) => void;
 }
 
 interface SingleOrnamentProps {
@@ -25,7 +25,7 @@ interface SingleOrnamentProps {
   isEnteringHidden: boolean;
   isCardOpen: boolean;
   isModalOpen: boolean;
-  onSelect: () => void;
+  onSelect: (openImmediately?: boolean) => void;
 }
 
 function SingleTreeOrnament({
@@ -92,7 +92,7 @@ function SingleTreeOrnament({
           if (!isCardOpen || isModalOpen || isExitingFifo || isEnteringHidden || e.delta > 5) return;
           e.stopPropagation();
           soundFX.playChime(wish.slotIndex ?? 0);
-          onSelect();
+          onSelect(false);
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -155,12 +155,12 @@ function SingleTreeOrnament({
             onClick={(e) => {
               e.stopPropagation();
               soundFX.playChime(wish.slotIndex ?? 0);
-              onSelect();
+              onSelect(true);
             }}
             className="tree-author animate-pop-bubble group flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FFD166]/80 bg-[#FAF7F2]/95 px-3 py-1.5 text-xs font-bold text-[#2B2118] shadow-[0_8px_24px_rgba(10,17,40,0.45)] transition-transform hover:scale-105"
           >
             <span className="text-[#E63946]">✨</span>
-            <span>A wish from {wish.author}</span>
+            <span>{wish.author} · Tap to read</span>
           </button>
         </Html>
       )}
@@ -216,7 +216,7 @@ export function TreeWishOrnaments({
             isEnteringHidden={isTargetFlightSlot}
             isCardOpen={isCardOpen}
             isModalOpen={isModalOpen}
-            onSelect={() => onSelectWish(currentWish)}
+            onSelect={(openImmediately) => onSelectWish(currentWish, openImmediately)}
           />
         );
       })}

@@ -203,27 +203,18 @@ export function App() {
     };
   }, []);
 
-  // Music-box 3.5-second automatic ornament highlight & bubble carousel
+  // Two-tap ornament preview: auto-clear highlighted wish name after 5s of inactivity
   useEffect(() => {
-    if (quests.playing || !isCardOpen || isModalOpen || activeFlight || treeWishes.length === 0) {
+    if (!highlightedWishId) return;
+    if (!isCardOpen || isModalOpen || activeFlight || quests.playing) {
+      setHighlightedWishId(null);
       return;
     }
-
-    let idx = Math.max(
-      0,
-      treeWishes.findIndex((w) => w.id === highlightedWishId)
-    );
-    if (!highlightedWishId && treeWishes[0]) {
-      setHighlightedWishId(treeWishes[0].id);
-    }
-
-    const timer = window.setInterval(() => {
-      idx = (idx + 1) % treeWishes.length;
-      setHighlightedWishId(treeWishes[idx]?.id ?? null);
-    }, 3500);
-
-    return () => window.clearInterval(timer);
-  }, [isCardOpen, isModalOpen, activeFlight, treeWishes, highlightedWishId,quests.playing]);
+    const timer = window.setTimeout(() => {
+      setHighlightedWishId(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedWishId, isCardOpen, isModalOpen, activeFlight, quests.playing]);
 
   const [encore,setEncore]=useState(0);
   const allFound=quests.complete;
@@ -356,7 +347,15 @@ export function App() {
         santaWaveSignal={santaWaveSignal}
         mailboxChompSignal={mailboxChompSignal}
         celebrateUntilRef={celebrateUntilRef}
-        onSelectWish={(wish) => {if(!activeFlight && !isModalOpen) setSelectedWishId(wish.id)}}
+        onSelectWish={(wish, openImmediately = false) => {
+          if (activeFlight || isModalOpen) return;
+          if (openImmediately || highlightedWishId === wish.id) {
+            setSelectedWishId(wish.id);
+            setHighlightedWishId(null);
+          } else {
+            setHighlightedWishId(wish.id);
+          }
+        }}
         onOpenWishModal={() => {
           if (isCardOpen && !activeFlight && !isModalOpen) {
             soundFX.playChime(3);
@@ -380,8 +379,8 @@ export function App() {
         </div>
       </header>
       {isCardOpen&&!isModalOpen&&!activeFlight&&!quests.playing&&spotlight&&
-        <button className="mobile-author" onClick={()=>{soundFX.playChime(spotlight.slotIndex??0);setSelectedWishId(spotlight.id)}}>
-          <span aria-hidden>✦</span> Wish from <bdi>{spotlight.author}</bdi> · <em>Tap to read</em>
+        <button className="mobile-author" onClick={()=>{soundFX.playChime(spotlight.slotIndex??0);setSelectedWishId(spotlight.id);setHighlightedWishId(null)}}>
+          <span aria-hidden>✦</span> Wish from <bdi>{spotlight.author}</bdi> · <em>Tap again to read</em>
         </button>}
       {!isCardOpen?!isOpening&&<div className="cover-invite">
         {incomingCard&&<div className="cover-recipient-pill">
