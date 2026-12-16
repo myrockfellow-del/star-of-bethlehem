@@ -92,6 +92,7 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
   const cardRootRef = useRef<THREE.Group>(null);
   const topCoverHingeRef = useRef<THREE.Group>(null);
   const popUpStageRef = useRef<THREE.Group>(null);
+  const archSnowRef = useRef<THREE.Group>(null);
 
   const velvetBump = useMemo(() => getVelvetPaperBumpMap(), []);
   const [coverMap, coverMetalMap, coverGlow] = useTexture([
@@ -159,6 +160,18 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
     []
   );
   const foilStarGeo = useMemo(() => createFoilStarGeometry(0.14, 0.042), []);
+  const snowDriftGeo = useMemo(() => new THREE.SphereGeometry(1, 14, 12), []);
+  const snowDriftMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#F8FBFF',
+        emissive: '#DCEBFF',
+        emissiveIntensity: 0.2,
+        roughness: 0.86,
+        metalness: 0,
+      }),
+    []
+  );
   const coverStarPrimaryRayGeo = useMemo(() => {
     const g = new THREE.ConeGeometry(0.055, 0.56, 4);
     g.translate(0, 0.28, 0);
@@ -243,6 +256,10 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
         Math.max(0.0001, popEase),
         THREE.MathUtils.lerp(0.88, 1, popEase)
       );
+      if (archSnowRef.current) {
+        archSnowRef.current.visible = popRaw > 0.02;
+        archSnowRef.current.scale.set(1, Math.max(0.0001, popEase), Math.max(0.0001, popEase));
+      }
     }
   });
 
@@ -605,6 +622,29 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
               />
             </mesh>
           ))}
+
+          {/* Cozy 3D Snow Drifts perched along the top crest of the opened storybook arch wall */}
+          <group ref={archSnowRef} visible={false} position={[0, CARD_DEPTH / 2 + 0.01, 0.02]}>
+            {[
+              { p: [-4.05, 0.05, 0.02], s: [0.68, 0.14, 0.16] },
+              { p: [-3.3, 0.07, 0.02], s: [0.85, 0.19, 0.17] },
+              { p: [-2.35, 0.04, 0.02], s: [0.76, 0.13, 0.15] },
+              { p: [-1.45, 0.03, 0.01], s: [0.62, 0.11, 0.14] },
+              { p: [1.55, 0.04, 0.01], s: [0.68, 0.12, 0.14] },
+              { p: [2.52, 0.07, 0.02], s: [0.88, 0.18, 0.17] },
+              { p: [3.48, 0.06, 0.02], s: [0.78, 0.15, 0.16] },
+              { p: [4.16, 0.04, 0.02], s: [0.54, 0.12, 0.15] },
+            ].map((m, idx) => (
+              <mesh
+                key={`arch-snow-${idx}`}
+                geometry={snowDriftGeo}
+                material={snowDriftMat}
+                position={m.p as [number, number, number]}
+                scale={m.s as [number, number, number]}
+                receiveShadow
+              />
+            ))}
+          </group>
         </group>
       </group>
 
@@ -613,6 +653,34 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
         <pointLight position={[0, 3.5, -1.75]} color="#83c6ff" intensity={6.2} distance={5.6} />
         <pointLight position={[-2.5,1.15,1.19]} color="#ffd6ae" intensity={1.44} distance={2.28}/>
         <WinterLight/>
+
+        {/* Soft 3D Snow Drifts hugging the corners & rear crease of the opened pop-up card floor */}
+        <group position={[0, -0.02, 0]}>
+          {[
+            // Rear-left & rear-right pillowy snow banks along the card fold crease
+            { p: [-3.82, 0.06, -2.72], s: [0.88, 0.2, 0.56] },
+            { p: [-2.85, 0.05, -2.86], s: [0.95, 0.16, 0.44] },
+            { p: [2.88, 0.05, -2.85], s: [0.96, 0.16, 0.45] },
+            { p: [3.84, 0.06, -2.7], s: [0.88, 0.2, 0.56] },
+            // Gentle front-left & front-right corner snow puffs (clear of CHARIS, lamps & Mailbox!)
+            { p: [-4.02, 0.04, 2.78], s: [0.68, 0.13, 0.36] },
+            { p: [-3.35, 0.03, 2.94], s: [0.54, 0.1, 0.26] },
+            { p: [-1.85, 0.02, 2.96], s: [0.58, 0.08, 0.24] },
+            { p: [1.95, 0.02, 2.96], s: [0.6, 0.08, 0.24] },
+            { p: [3.42, 0.03, 2.94], s: [0.56, 0.1, 0.25] },
+            { p: [4.06, 0.04, 2.8], s: [0.64, 0.12, 0.32] },
+          ].map((m, idx) => (
+            <mesh
+              key={`floor-snow-${idx}`}
+              geometry={snowDriftGeo}
+              material={snowDriftMat}
+              position={m.p as [number, number, number]}
+              scale={m.s as [number, number, number]}
+              receiveShadow
+            />
+          ))}
+        </group>
+
         {children}
       </group>
     </group>

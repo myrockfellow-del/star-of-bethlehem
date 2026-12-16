@@ -56,7 +56,8 @@ const vertexShader = /* glsl */ `
     vec4 eye = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * eye;
     float depthScale = fg > 0.5 ? clamp(11.0 / max(1.5, -eye.z), 0.95, 1.85) : clamp(16.0 / max(1.0, -eye.z), 0.64, 1.36);
-    gl_PointSize = aSize * uPixelRatio * depthScale;
+    float haloPad = fg > 0.5 ? 1.38 : 1.48;
+    gl_PointSize = aSize * uPixelRatio * depthScale * haloPad;
   }
 `;
 
@@ -68,24 +69,38 @@ const fragmentShader = /* glsl */ `
     vec2 p = gl_PointCoord * 2.0 - 1.0;
     float r = length(p);
     if (r > 1.0 || vAlpha < 0.005) discard;
-    float ink;
+    float edgeFade = 1.0 - smoothstep(0.68, 1.0, r);
+    float core = 0.0;
+    float halo = 0.0;
     if (vKind > 1.5) {
-      // Soft foreground depth-of-field bokeh snow puff (bright snowy core, gentle feathered rim)
-      ink = 0.58 * (1.0 - smoothstep(0.15, 0.98, r)) + 0.42 * (1.0 - smoothstep(0.0, 0.58, r));
+      // Foreground depth-of-field bokeh snow: dreamy pearlescent core + lush misty Glory halo
+      core = 1.0 - smoothstep(0.0, 0.42, r);
+      halo = exp(-r * r * 3.5) * 0.56 * edgeFade;
     } else if (vKind > 0.5) {
-      // Bright crisp winter snow clusters (pure luminous snow-white, zero grey!)
-      ink = 0.72 * (1.0 - smoothstep(0.28, 0.96, r)) + 0.28 * (1.0 - smoothstep(0.0, 0.52, r));
+      // Midground winter snowflakes: crisp pure-white core + soft starlight Glory halo
+      core = 1.0 - smoothstep(0.1, 0.44, r);
+      halo = exp(-r * r * 4.4) * 0.54 * edgeFade;
     } else {
-      // Fold the angle into one of six branches of a crisp bright ice crystal.
-      float a = abs(mod(atan(p.y, p.x) + vSpin + 0.523599, 1.047198) - 0.523599);
-      vec2 q = r * vec2(cos(a), sin(a));
-      float branch = 1.0 - smoothstep(0.06, 0.24, q.y);
-      float twig = (1.0 - smoothstep(0.03, 0.16, abs(q.y - (q.x - 0.41)))) * (1.0 - smoothstep(0.55, 0.76, q.x));
-      ink = max(max(branch, twig) * (1.0 - smoothstep(0.75, 1.0, r)), 1.0 - smoothstep(0.24, 0.58, r));
+      // Fine 6-pointed ice crystal inside r <= 0.62 surrounded by ethereal misty Glory glow
+      float rc = r / 0.62;
+      float crystal = 0.0;
+      if (rc < 1.0) {
+        float a = abs(mod(atan(p.y, p.x) + vSpin + 0.523599, 1.047198) - 0.523599);
+        vec2 q = rc * vec2(cos(a), sin(a));
+        float branch = 1.0 - smoothstep(0.06, 0.24, q.y);
+        float twig = (1.0 - smoothstep(0.03, 0.16, abs(q.y - (q.x - 0.41)))) * (1.0 - smoothstep(0.55, 0.76, q.x));
+        crystal = max(max(branch, twig) * (1.0 - smoothstep(0.75, 1.0, rc)), 1.0 - smoothstep(0.24, 0.58, rc));
+      }
+      core = crystal;
+      halo = exp(-r * r * 5.0) * 0.46 * edgeFade;
     }
-    // Pure crisp luminous snow-white (prevents dull grey blending over dark midnight sky!)
-    vec3 snowWhite = mix(vec3(0.97, 0.99, 1.0), vec3(1.0, 1.0, 1.0), step(0.5, vKind));
-    gl_FragColor = vec4(snowWhite, clamp(ink * vAlpha * 1.15, 0.0, 1.0));
+    // Warm starlight-pearl core blending into dreamy misty winter-sky Glory halo
+    vec3 coreColor = vec3(1.0, 0.995, 0.975);
+    vec3 haloColor = mix(vec3(0.86, 0.94, 1.0), vec3(1.0, 0.95, 0.84), 0.34);
+    float intensity = clamp(core * 0.92 + halo, 0.0, 1.0);
+    vec3 col = mix(haloColor, coreColor, clamp(core * 1.1, 0.0, 1.0));
+    float alphaGain = vKind > 1.5 ? 0.62 : 0.84;
+    gl_FragColor = vec4(col, clamp(intensity * vAlpha * alphaGain, 0.0, 1.0));
   }
 `;
 
@@ -267,6 +282,7 @@ export function PomPomSnowSystem({
           uniforms={uniforms}
           transparent
           depthWrite={false}
+          blending={THREE.AdditiveBlending}
         />
       </points>
 

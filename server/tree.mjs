@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { resolve, extname, sep } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
@@ -18,6 +18,16 @@ const mime = {
   '.woff2': 'font/woff2',
 };
 const compressible = new Set(['.js', '.css', '.html', '.svg', '.json']);
+const validCardCharacters = new Set(['santa', 'reindeer', 'snowman', 'elisa', 'charis']);
+const validCardThemes = new Set(['vellum', 'velvet']);
+
+function generateShortId(length = 8) {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = randomBytes(length);
+  let out = '';
+  for (let i = 0; i < length; i++) out += alphabet[bytes[i] % alphabet.length];
+  return out;
+}
 
 function sha256Hex(value) {
   return createHash('sha256').update(value).digest('hex');
@@ -65,6 +75,16 @@ export function treeServer(file, options = {}) {
       ip_hash TEXT PRIMARY KEY,
       window_start INTEGER NOT NULL,
       count INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS friend_cards (
+      id TEXT PRIMARY KEY,
+      to_name TEXT NOT NULL,
+      from_name TEXT NOT NULL,
+      message TEXT NOT NULL,
+      verse_index INTEGER NOT NULL,
+      character_id TEXT NOT NULL,
+      theme TEXT NOT NULL DEFAULT 'vellum',
+      created_at INTEGER NOT NULL
     );
   `);
 
@@ -292,6 +312,87 @@ export function treeServer(file, options = {}) {
           wish: r.wishData ? JSON.parse(r.wishData) : null,
         }))
       );
+    }
+
+    if (path === '/api/cards') {
+      try {
+        if (req.method !== 'POST') return send(405, null);
+        if (
+          !/^application\/json(;|$)/i.test(req.headers['content-type'] || '') ||
+          req.headers['sec-fetch-site'] === 'cross-site'
+        ) {
+          return send(403, null);
+        }
+        const raw = await readBody(req, 2048);
+        if (raw === null) return send(413, null);
+        const input = JSON.parse(raw);
+        const toName = typeof input?.toName === 'string' ? input.toName.trim() : '';
+        const fromName = typeof input?.fromName === 'string' ? input.fromName.trim() : '';
+        const message = typeof input?.message === 'string' ? input.message.trim() : '';
+        const verseIndex = Number(input?.verseIndex);
+        const characterId = typeof input?.characterId === 'string' ? input.characterId : '';
+        const theme =
+          typeof input?.theme === 'string' && validCardThemes.has(input.theme)
+            ? input.theme
+            : 'velvet';
+
+        if (
+          !toName || toName.length > 24 ||
+          !fromName || fromName.length > 24 ||
+          !message || message.length > 140 ||
+          !Number.isInteger(verseIndex) || verseIndex < 0 || verseIndex > 5 ||
+          !validCardCharacters.has(characterId)
+        ) {
+          return send(400, { error: 'Invalid card fields' });
+        }
+
+        const limit = checkRateLimit(
+          sha256Hex(`card:${getClientIp(req)}`),
+          rateLimitMax ? rateLimitMax * 2 : 0,
+          rateLimitWindowMs
+        );
+        if (!limit.allowed) {
+          return send(
+            429,
+            { error: 'Too many cards created. Please try again later.' },
+            { 'Retry-After': String(limit.retryAfterSec) }
+          );
+        }
+
+        const id = generateShortId(8);
+        const createdAt = Date.now();
+        db.prepare(
+          `INSERT INTO friend_cards (id, to_name, from_name, message, verse_index, character_id, theme, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(id, toName, fromName, message, verseIndex, characterId, theme, createdAt);
+
+        return send(201, {
+          id,
+          toName,
+          fromName,
+          message,
+          verseIndex,
+          characterId,
+          theme,
+          createdAt,
+        });
+      } catch (err) {
+        return send(err instanceof SyntaxError ? 400 : 500, null);
+      }
+    }
+
+    const cardMatch = /^\/api\/cards\/([a-zA-Z0-9_-]{4,24})$/.exec(path);
+    if (cardMatch) {
+      if (req.method !== 'GET') return send(405, null);
+      const row = db
+        .prepare(
+          `SELECT id, to_name AS toName, from_name AS fromName, message,
+                  verse_index AS verseIndex, character_id AS characterId, theme, created_at AS createdAt
+           FROM friend_cards WHERE id = ?`
+        )
+        .get(cardMatch[1]);
+      if (!row) return send(404, { error: 'Card not found' });
+      return send(200, row);
     }
 
     if (path.startsWith('/api/')) {

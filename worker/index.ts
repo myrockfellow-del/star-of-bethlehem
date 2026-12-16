@@ -21,6 +21,19 @@ interface WishRecord {
 const MAX_BODY_BYTES = 4096;
 const DEFAULT_RATE_LIMIT_MAX = 5;
 const DEFAULT_RATE_LIMIT_WINDOW_SEC = 600;
+const VALID_CARD_CHARACTERS = new Set(['santa', 'reindeer', 'snowman', 'elisa', 'charis']);
+const VALID_CARD_THEMES = new Set(['vellum', 'velvet']);
+
+function generateShortId(length = 8): string {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
 
 function jsonResponse(
   status: number,
@@ -391,6 +404,92 @@ export default {
           wish: r.wishData ? JSON.parse(r.wishData) : null,
         }))
       );
+    }
+
+    // Create a shareable personal friend postcard: POST /api/cards
+    if (pathname === '/api/cards') {
+      if (request.method !== 'POST') return jsonResponse(405, null);
+      if (
+        !/^application\/json(;|$)/i.test(request.headers.get('content-type') || '') ||
+        request.headers.get('sec-fetch-site') === 'cross-site'
+      ) {
+        return jsonResponse(403, null);
+      }
+      const raw = await readBoundedText(request, 2048);
+      if (raw === null) return jsonResponse(413, null);
+      let input: Record<string, unknown>;
+      try {
+        input = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        return jsonResponse(400, null);
+      }
+
+      const toName = typeof input.toName === 'string' ? input.toName.trim() : '';
+      const fromName = typeof input.fromName === 'string' ? input.fromName.trim() : '';
+      const message = typeof input.message === 'string' ? input.message.trim() : '';
+      const verseIndex = Number(input.verseIndex);
+      const characterId = typeof input.characterId === 'string' ? input.characterId : '';
+      const theme = typeof input.theme === 'string' && VALID_CARD_THEMES.has(input.theme)
+        ? input.theme
+        : 'velvet';
+
+      if (
+        !toName || toName.length > 24 ||
+        !fromName || fromName.length > 24 ||
+        !message || message.length > 140 ||
+        !Number.isInteger(verseIndex) || verseIndex < 0 || verseIndex > 5 ||
+        !VALID_CARD_CHARACTERS.has(characterId)
+      ) {
+        return jsonResponse(400, { error: 'Invalid card fields' });
+      }
+
+      const maxCardReq = Math.max(10, Number(env.RATE_LIMIT_MAX ?? DEFAULT_RATE_LIMIT_MAX) * 2);
+      const windowSec = Number(env.RATE_LIMIT_WINDOW_SEC ?? DEFAULT_RATE_LIMIT_WINDOW_SEC);
+      const ipHash = await sha256Hex(`card:${getClientIp(request)}`);
+      const limit = await checkRateLimit(env.WISH_DB, ipHash, maxCardReq, windowSec * 1000);
+      if (!limit.allowed) {
+        return jsonResponse(
+          429,
+          { error: 'Too many cards created. Please try again later.' },
+          { 'Retry-After': String(limit.retryAfterSec) }
+        );
+      }
+
+      const id = generateShortId(8);
+      const createdAt = Date.now();
+      await env.WISH_DB.prepare(
+        `INSERT INTO friend_cards (id, to_name, from_name, message, verse_index, character_id, theme, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+      )
+        .bind(id, toName, fromName, message, verseIndex, characterId, theme, createdAt)
+        .run();
+
+      return jsonResponse(201, {
+        id,
+        toName,
+        fromName,
+        message,
+        verseIndex,
+        characterId,
+        theme,
+        createdAt,
+      });
+    }
+
+    // Fetch a shared personal friend postcard: GET /api/cards/:id
+    const cardMatch = /^\/api\/cards\/([a-zA-Z0-9_-]{4,24})$/.exec(pathname);
+    if (cardMatch) {
+      if (request.method !== 'GET') return jsonResponse(405, null);
+      const row = await env.WISH_DB.prepare(
+        `SELECT id, to_name AS toName, from_name AS fromName, message,
+                verse_index AS verseIndex, character_id AS characterId, theme, created_at AS createdAt
+         FROM friend_cards
+         WHERE id = ?1`
+      )
+        .bind(cardMatch[1])
+        .first();
+      if (!row) return jsonResponse(404, { error: 'Card not found' });
+      return jsonResponse(200, row);
     }
 
     if (pathname.startsWith('/api/')) {

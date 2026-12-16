@@ -121,3 +121,52 @@ test('healthz, rate limit, visitor reports, and admin delete slot reuse', async 
   assert.equal(r4.replacedWish, null);
   assert.equal(new Set(r4.allWishes.map((w) => w.slotIndex)).size, 3);
 });
+
+test('shareable friend postcards: validation, creation, retrieval, and 404', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tree-cards-'));
+  const server = treeServer(join(dir, 'db')).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  t.after(() => server.close(() => rmSync(dir, { recursive: true, force: true })));
+
+  // Rejects message over 140 chars
+  const tooLong = await fetch(`${base}/api/cards`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      toName: 'Emily',
+      fromName: 'Joshua',
+      message: 'x'.repeat(141),
+      verseIndex: 0,
+      characterId: 'santa',
+      theme: 'vellum',
+    }),
+  });
+  assert.equal(tooLong.status, 400);
+
+  // Creates valid card
+  const createdRes = await fetch(`${base}/api/cards`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      toName: 'Emily',
+      fromName: 'Joshua',
+      message: 'May your winter be wrapped in starlight!',
+      verseIndex: 2,
+      characterId: 'elisa',
+      theme: 'velvet',
+    }),
+  });
+  assert.equal(createdRes.status, 201);
+  const created = await createdRes.json();
+  assert.ok(created.id && created.id.length === 8);
+  assert.equal(created.characterId, 'elisa');
+  assert.equal(created.theme, 'velvet');
+
+  // Retrieves persisted card by short id
+  const fetched = await (await fetch(`${base}/api/cards/${created.id}`)).json();
+  assert.deepEqual(fetched, created);
+
+  // Unknown card returns 404
+  assert.equal((await fetch(`${base}/api/cards/notfound1`)).status, 404);
+});
