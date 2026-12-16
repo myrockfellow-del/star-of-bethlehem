@@ -8,7 +8,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test server/tree.test.mjs",
+    "cf:migrate:local": "wrangler d1 migrations apply star-of-bethlehem-wishes --local",
+    "cf:migrate:remote": "wrangler d1 migrations apply star-of-bethlehem-wishes --remote",
+    "cf:dev": "npm run build && wrangler dev",
+    "cf:deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -22,6 +27,7 @@
     "three": "^0.179.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
@@ -29,6 +35,7 @@
     "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.8.0",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "wrangler": "^4.173.1"
   }
 }

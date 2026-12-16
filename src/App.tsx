@@ -98,7 +98,11 @@ export function App() {
       try {
         const next = await wishRepository.getAllWishes();
         if (!cancelled) {
-          setWishes(prev => prev[0]?.id === next[0]?.id ? prev : next);
+          setWishes((prev) =>
+            prev.length === next.length && prev.every((w, i) => w.id === next[i]?.id)
+              ? prev
+              : next
+          );
           setOffline(false);
         }
       } catch { if (!cancelled) setOffline(true) }

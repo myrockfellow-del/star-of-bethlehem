@@ -27,6 +27,9 @@ class ChristmasAudioEngine {
     const ctx=this.ctx;
     if(!ctx||!this.output)return;
     const audible=this.enabled&&!document.hidden;
+    if(audible&&ctx.state!=='running'){
+      void ctx.resume().catch(()=>{});
+    }
     this.output.gain.setTargetAtTime(audible? .76:0,ctx.currentTime,.015);
     if(!audible||!this.opened){
       if(this.music!==undefined)window.clearInterval(this.music);
@@ -106,7 +109,7 @@ class ChristmasAudioEngine {
       this.output.connect(this.ctx.destination);
       this.sync();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       void this.ctx.resume().catch(()=>{});
     }
     return this.ctx;

@@ -30,8 +30,26 @@ export function saveBlessing(name:string,verse:BlessingVerse){
   lines.forEach((line,i)=>text(line,922+(i-(lines.length-1)/2)*66,'48px Georgia'));
   text(verse.ref,1090,'italic 36px Georgia',gold);
   text('S T A R   O F   B E T H L E H E M',1220,'24px Georgia',gold);
-  const link=document.createElement('a');
-  link.download='Christmas-Blessing.png';
-  link.href=card.toDataURL('image/png');
-  link.click();
+  const triggerDownload = (href: string, revoke?: () => void) => {
+    const link = document.createElement('a');
+    link.download = 'Christmas-Blessing.png';
+    link.href = href;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    if (revoke) window.setTimeout(revoke, 1500);
+  };
+  if (typeof card.toBlob === 'function') {
+    card.toBlob((blob) => {
+      if (!blob) {
+        triggerDownload(card.toDataURL('image/png'));
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      triggerDownload(url, () => URL.revokeObjectURL(url));
+    }, 'image/png');
+  } else {
+    triggerDownload(card.toDataURL('image/png'));
+  }
 }

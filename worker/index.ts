@@ -1,0 +1,405 @@
+/// <reference types="@cloudflare/workers-types" />
+
+export interface Env {
+  WISH_DB: D1Database;
+  ASSETS?: Fetcher;
+  ADMIN_TOKEN?: string;
+  RATE_LIMIT_MAX?: string;
+  RATE_LIMIT_WINDOW_SEC?: string;
+}
+
+interface WishRecord {
+  id: string;
+  author: string;
+  message: string;
+  slotIndex: number;
+  isOnTree: true;
+  ornamentType: 'star' | 'stocking' | 'gift_box' | 'gingerbread' | 'candy_cane';
+  createdAt: number;
+}
+
+const MAX_BODY_BYTES = 4096;
+const DEFAULT_RATE_LIMIT_MAX = 5;
+const DEFAULT_RATE_LIMIT_WINDOW_SEC = 600;
+
+function jsonResponse(
+  status: number,
+  data: unknown,
+  extraHeaders?: Record<string, string>
+): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...extraHeaders,
+    },
+  });
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function timingSafeTokenEqual(provided: string, expected: string): Promise<boolean> {
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(provided)),
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(expected)),
+  ]);
+  const viewA = new Uint8Array(a);
+  const viewB = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < viewA.length; i++) {
+    diff |= viewA[i] ^ viewB[i];
+  }
+  return diff === 0;
+}
+
+async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
+  const contentLength = request.headers.get('content-length');
+  if (contentLength && Number(contentLength) > maxBytes) {
+    return null;
+  }
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
+function getClientIp(request: Request): string {
+  return (
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown'
+  );
+}
+
+function isValidText(value: unknown, maxLen: number): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLen;
+}
+
+async function checkRateLimit(
+  db: D1Database,
+  scopeKey: string,
+  maxRequests: number,
+  windowMs: number
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  if (maxRequests <= 0) return { allowed: true, retryAfterSec: 0 };
+  const now = Date.now();
+  const row = await db
+    .prepare(
+      `INSERT INTO rate_limits (ip_hash, window_start, count)
+       VALUES (?1, ?2, 1)
+       ON CONFLICT(ip_hash) DO UPDATE SET
+         count = CASE WHEN (?2 - rate_limits.window_start) >= ?3 THEN 1 ELSE rate_limits.count + 1 END,
+         window_start = CASE WHEN (?2 - rate_limits.window_start) >= ?3 THEN ?2 ELSE rate_limits.window_start END
+       RETURNING window_start, count`
+    )
+    .bind(scopeKey, now, windowMs)
+    .first<{ window_start: number; count: number }>();
+
+  if (!row) return { allowed: true, retryAfterSec: 0 };
+  if (row.count > maxRequests) {
+    const retryAfterSec = Math.max(1, Math.ceil((row.window_start + windowMs - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+async function listWishes(db: D1Database): Promise<WishRecord[]> {
+  const { results } = await db
+    .prepare('SELECT data FROM wishes ORDER BY seq DESC LIMIT 10')
+    .all<{ data: string }>();
+  return results.map((row) => JSON.parse(row.data) as WishRecord);
+}
+
+async function hangWish(
+  db: D1Database,
+  author: string,
+  message: string
+): Promise<{
+  newWish: WishRecord;
+  replacedWish: WishRecord | null;
+  allWishes: WishRecord[];
+}> {
+  const id = crypto.randomUUID();
+  const createdAt = Date.now();
+
+  const [replacedRes, insertedRes, , allRes] = await db.batch([
+    db.prepare(
+      `SELECT data FROM wishes
+       WHERE (SELECT COUNT(*) FROM wishes) >= 10
+       ORDER BY seq ASC
+       LIMIT 1`
+    ),
+    db
+      .prepare(
+        `WITH slots(s) AS (VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)),
+         chosen AS (
+           SELECT COALESCE(
+             (SELECT s FROM slots WHERE s NOT IN (SELECT slot_index FROM wishes) ORDER BY s ASC LIMIT 1),
+             (SELECT slot_index FROM wishes ORDER BY seq ASC LIMIT 1)
+           ) AS slot_index
+         )
+         INSERT INTO wishes (id, slot_index, data, created_at)
+         SELECT
+           ?1,
+           chosen.slot_index,
+           json_object(
+             'id', ?1,
+             'author', ?2,
+             'message', ?3,
+             'slotIndex', chosen.slot_index,
+             'isOnTree', json('true'),
+             'ornamentType', CASE chosen.slot_index % 5
+               WHEN 0 THEN 'star'
+               WHEN 1 THEN 'stocking'
+               WHEN 2 THEN 'gift_box'
+               WHEN 3 THEN 'gingerbread'
+               ELSE 'candy_cane'
+             END,
+             'createdAt', ?4
+           ),
+           ?4
+         FROM chosen
+         RETURNING data`
+      )
+      .bind(id, author, message, createdAt),
+    db.prepare(
+      `DELETE FROM wishes
+       WHERE seq NOT IN (SELECT seq FROM wishes ORDER BY seq DESC LIMIT 10)`
+    ),
+    db.prepare('SELECT data FROM wishes ORDER BY seq DESC LIMIT 10'),
+  ]);
+
+  const replacedRows = (replacedRes.results ?? []) as Array<{ data: string }>;
+  const insertedRows = (insertedRes.results ?? []) as Array<{ data: string }>;
+  const allRows = (allRes.results ?? []) as Array<{ data: string }>;
+
+  const newWish = JSON.parse(insertedRows[0].data) as WishRecord;
+  const replacedWish = replacedRows[0] ? (JSON.parse(replacedRows[0].data) as WishRecord) : null;
+  const allWishes = allRows.map((row) => JSON.parse(row.data) as WishRecord);
+
+  return { newWish, replacedWish, allWishes };
+}
+
+async function authorizeAdmin(request: Request, env: Env): Promise<Response | null> {
+  const expected = env.ADMIN_TOKEN?.trim();
+  if (!expected) {
+    return jsonResponse(503, { error: 'Admin moderation token not configured' });
+  }
+  const auth = request.headers.get('authorization') || '';
+  if (!auth.startsWith('Bearer ')) {
+    return jsonResponse(401, { error: 'Unauthorized' });
+  }
+  const provided = auth.slice(7).trim();
+  if (!(await timingSafeTokenEqual(provided, expected))) {
+    return jsonResponse(401, { error: 'Unauthorized' });
+  }
+  return null;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const { pathname } = url;
+
+    if (pathname === '/healthz') {
+      if (request.method !== 'GET') return jsonResponse(405, null);
+      try {
+        const countRow = await env.WISH_DB.prepare('SELECT COUNT(*) AS count FROM wishes').first<{
+          count: number;
+        }>();
+        return jsonResponse(200, {
+          ok: true,
+          backend: 'd1',
+          wishes: countRow?.count ?? 0,
+        });
+      } catch {
+        return jsonResponse(503, { ok: false, backend: 'd1' });
+      }
+    }
+
+    if (pathname === '/api/wishes') {
+      try {
+        if (request.method === 'GET') {
+          return jsonResponse(200, await listWishes(env.WISH_DB));
+        }
+        if (request.method !== 'POST') {
+          return jsonResponse(405, null);
+        }
+        if (
+          !/^application\/json(;|$)/i.test(request.headers.get('content-type') || '') ||
+          request.headers.get('sec-fetch-site') === 'cross-site'
+        ) {
+          return jsonResponse(403, null);
+        }
+
+        const raw = await readBoundedText(request, MAX_BODY_BYTES);
+        if (raw === null) return jsonResponse(413, null);
+
+        let input: Record<string, unknown>;
+        try {
+          input = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          return jsonResponse(400, null);
+        }
+
+        if (
+          input?.isPublic !== true ||
+          !isValidText(input.author, 24) ||
+          !isValidText(input.message, 240)
+        ) {
+          return jsonResponse(400, null);
+        }
+
+        const maxReq = Number(env.RATE_LIMIT_MAX ?? DEFAULT_RATE_LIMIT_MAX);
+        const windowSec = Number(env.RATE_LIMIT_WINDOW_SEC ?? DEFAULT_RATE_LIMIT_WINDOW_SEC);
+        const ipHash = await sha256Hex(`wish:${getClientIp(request)}`);
+        const limit = await checkRateLimit(env.WISH_DB, ipHash, maxReq, windowSec * 1000);
+        if (!limit.allowed) {
+          return jsonResponse(
+            429,
+            { error: 'Too many wishes submitted. Please try again later.' },
+            { 'Retry-After': String(limit.retryAfterSec) }
+          );
+        }
+
+        const result = await hangWish(
+          env.WISH_DB,
+          input.author.trim(),
+          input.message.trim()
+        );
+        return jsonResponse(201, result);
+      } catch {
+        return jsonResponse(500, null);
+      }
+    }
+
+    // Admin delete wish: DELETE /api/wishes/:id
+    const wishMatch = /^\/api\/wishes\/([a-zA-Z0-9-]+)$/.exec(pathname);
+    if (wishMatch) {
+      if (request.method !== 'DELETE') return jsonResponse(405, null);
+      const authError = await authorizeAdmin(request, env);
+      if (authError) return authError;
+
+      const wishId = wishMatch[1];
+      const del = await env.WISH_DB.prepare('DELETE FROM wishes WHERE id = ?1')
+        .bind(wishId)
+        .run();
+      if (!del.meta.changes) {
+        return jsonResponse(404, { error: 'Wish not found' });
+      }
+      const allWishes = await listWishes(env.WISH_DB);
+      return jsonResponse(200, { deleted: true, id: wishId, allWishes });
+    }
+
+    // Visitor report wish: POST /api/wishes/:id/report
+    const reportMatch = /^\/api\/wishes\/([a-zA-Z0-9-]+)\/report$/.exec(pathname);
+    if (reportMatch) {
+      if (request.method !== 'POST') return jsonResponse(405, null);
+      if (
+        !/^application\/json(;|$)/i.test(request.headers.get('content-type') || '') ||
+        request.headers.get('sec-fetch-site') === 'cross-site'
+      ) {
+        return jsonResponse(403, null);
+      }
+      const raw = await readBoundedText(request, 1024);
+      if (raw === null) return jsonResponse(413, null);
+
+      let reason = 'inappropriate';
+      if (raw.trim()) {
+        try {
+          const parsed = JSON.parse(raw) as { reason?: unknown };
+          if (typeof parsed.reason === 'string' && parsed.reason.trim()) {
+            reason = parsed.reason.trim().slice(0, 200);
+          }
+        } catch {
+          return jsonResponse(400, null);
+        }
+      }
+
+      const reporterHash = await sha256Hex(`report:${getClientIp(request)}`);
+      const limit = await checkRateLimit(env.WISH_DB, reporterHash, 10, 600_000);
+      if (!limit.allowed) {
+        return jsonResponse(
+          429,
+          { error: 'Too many reports submitted.' },
+          { 'Retry-After': String(limit.retryAfterSec) }
+        );
+      }
+
+      const wishId = reportMatch[1];
+      await env.WISH_DB.prepare(
+        'INSERT INTO wish_reports (wish_id, reason, reporter_hash, created_at) VALUES (?1, ?2, ?3, ?4)'
+      )
+        .bind(wishId, reason, reporterHash, Date.now())
+        .run();
+      return jsonResponse(202, { reported: true, wishId });
+    }
+
+    // Admin list reports: GET /api/admin/reports
+    if (pathname === '/api/admin/reports') {
+      if (request.method !== 'GET') return jsonResponse(405, null);
+      const authError = await authorizeAdmin(request, env);
+      if (authError) return authError;
+
+      const { results } = await env.WISH_DB.prepare(
+        `SELECT r.id, r.wish_id AS wishId, r.reason, r.created_at AS createdAt, w.data AS wishData
+         FROM wish_reports r
+         LEFT JOIN wishes w ON w.id = r.wish_id
+         ORDER BY r.created_at DESC
+         LIMIT 50`
+      ).all<{
+        id: number;
+        wishId: string;
+        reason: string;
+        createdAt: number;
+        wishData: string | null;
+      }>();
+
+      return jsonResponse(
+        200,
+        results.map((r) => ({
+          id: r.id,
+          wishId: r.wishId,
+          reason: r.reason,
+          createdAt: r.createdAt,
+          wish: r.wishData ? JSON.parse(r.wishData) : null,
+        }))
+      );
+    }
+
+    if (pathname.startsWith('/api/')) {
+      return jsonResponse(404, null);
+    }
+
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+    return new Response('Not found', { status: 404 });
+  },
+};

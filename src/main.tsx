@@ -1,14 +1,25 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
-import { CharacterReviewStudio } from './components/scene/CharacterReviewStudio';
+
+const CharacterReviewStudio = lazy(() =>
+  import('./components/scene/CharacterReviewStudio').then((m) => ({
+    default: m.CharacterReviewStudio,
+  }))
+);
 
 const isStudioMode =
   new URLSearchParams(window.location.search).get('studio') === '1';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isStudioMode ? <CharacterReviewStudio /> : <App />}
+    {isStudioMode ? (
+      <Suspense fallback={null}>
+        <CharacterReviewStudio />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </StrictMode>
 );

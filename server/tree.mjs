@@ -1,66 +1,339 @@
-import { createServer } from 'node:http'
-import { DatabaseSync } from 'node:sqlite'
-import { randomUUID } from 'node:crypto'
-import { resolve, extname, sep } from 'node:path'
-import { readFile } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
+import { createServer } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { resolve, extname, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import { pathToFileURL } from 'node:url';
 
-const kinds = ['star','stocking','gift_box','gingerbread','candy_cane']
-const mime = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.glb':'model/gltf-binary','.jpg':'image/jpeg','.woff2':'font/woff2'}
-export function treeServer(file) {
-  const db = new DatabaseSync(file)
-  db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS wishes(seq INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL)')
-  const latest = db.prepare('SELECT data FROM wishes ORDER BY seq DESC LIMIT 10')
-  const read = () => latest.all().map(row => JSON.parse(row.data))
-  function hang(author,message) {
-    db.exec('BEGIN IMMEDIATE')
-    try {
-      const before = read()
-      const replacedWish = before[9] ?? null
-      const slotIndex = replacedWish?.slotIndex ?? before.length
-      const newWish = {id:randomUUID(),author,message,slotIndex,isOnTree:true,
-        ornamentType:kinds[slotIndex%5],createdAt:Date.now()}
-      db.prepare('INSERT INTO wishes(data) VALUES (?)').run(JSON.stringify(newWish))
-      db.exec('DELETE FROM wishes WHERE seq NOT IN (SELECT seq FROM wishes ORDER BY seq DESC LIMIT 10)')
-      db.exec('COMMIT')
-      return {newWish,replacedWish,allWishes:[newWish,...before.slice(0,9)]}
-    } catch (err) { db.exec('ROLLBACK'); throw err }
-  }
-  const server = createServer(async (req,res) => {
-    function send(status,data) {
-      res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'})
-      res.end(JSON.stringify(data))
-    }
-    const path = req.url.split('?')[0]
-    if(path !== '/api/wishes') {
-      const asset = resolve('dist','.'+(path==='/'?'/index.html':path))
-      if(!asset.startsWith(resolve('dist')+sep)) return send(404,null)
-      try {
-        const bytes = await readFile(asset)
-        res.writeHead(200,{'Content-Type':mime[extname(asset)] || 'application/octet-stream'})
-        res.end(bytes)
-      } catch { send(404,null) }
-      return
-    }
-    try {
-      if(req.method==='GET') return send(200,read())
-      if(req.method!=='POST') return send(405,null)
-      if(!/^application\/json(;|$)/i.test(req.headers['content-type']||'') || req.headers['sec-fetch-site']==='cross-site') return send(403,null)
-      let raw=''
-      req.setEncoding('utf8')
-      for await (const chunk of req) {
-        raw+=chunk
-        if(raw.length>4096) return send(413,null)
-      }
-      const input = JSON.parse(raw)
-      const valid = (value,n) => typeof value==='string' && value.trim().length>0 && value.length<=n
-      if(input?.isPublic!==true || !valid(input.author,24) || !valid(input.message,240)) return send(400,null)
-      send(201,hang(input.author.trim(),input.message.trim()))
-    } catch(err) { send(err instanceof SyntaxError?400:500,null) }
-  })
-  server.on('close',()=>db.close())
-  return server
+const kinds = ['star', 'stocking', 'gift_box', 'gingerbread', 'candy_cane'];
+const mime = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.glb': 'model/gltf-binary',
+  '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2',
+};
+const compressible = new Set(['.js', '.css', '.html', '.svg', '.json']);
+
+function sha256Hex(value) {
+  return createHash('sha256').update(value).digest('hex');
 }
-if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
-  treeServer(process.env.WISH_DB || 'wishes.sqlite').listen(Number(process.env.PORT || 8787),process.env.HOST || '127.0.0.1')
+
+function safeTokenEqual(provided, expected) {
+  const a = createHash('sha256').update(provided).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+export function treeServer(file, options = {}) {
+  const adminToken = (options.adminToken ?? process.env.ADMIN_TOKEN ?? '').trim();
+  const rateLimitMax = Number(options.rateLimitMax ?? process.env.RATE_LIMIT_MAX ?? 0);
+  const rateLimitWindowMs = Number(
+    options.rateLimitWindowMs ?? Number(process.env.RATE_LIMIT_WINDOW_SEC || 600) * 1000
+  );
+
+  const db = new DatabaseSync(file);
+  db.exec(`
+    PRAGMA journal_mode=WAL;
+    PRAGMA synchronous=NORMAL;
+    PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS wishes (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT UNIQUE,
+      slot_index INTEGER,
+      data TEXT NOT NULL,
+      created_at INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS wish_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      wish_id TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      reporter_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS rate_limits (
+      ip_hash TEXT PRIMARY KEY,
+      window_start INTEGER NOT NULL,
+      count INTEGER NOT NULL
+    );
+  `);
+
+  // Ensure legacy wish tables (seq, data) gracefully backfill id & slot_index columns
+  const cols = new Set(db.prepare('PRAGMA table_info(wishes)').all().map((c) => c.name));
+  if (!cols.has('id')) db.exec('ALTER TABLE wishes ADD COLUMN id TEXT');
+  if (!cols.has('slot_index')) db.exec('ALTER TABLE wishes ADD COLUMN slot_index INTEGER');
+  if (!cols.has('created_at')) db.exec('ALTER TABLE wishes ADD COLUMN created_at INTEGER');
+  const legacyRows = db.prepare('SELECT seq, data FROM wishes WHERE id IS NULL OR slot_index IS NULL').all();
+  const backfill = db.prepare('UPDATE wishes SET id = ?, slot_index = ?, created_at = ? WHERE seq = ?');
+  for (const row of legacyRows) {
+    const parsed = JSON.parse(row.data);
+    backfill.run(parsed.id ?? randomUUID(), parsed.slotIndex ?? 0, parsed.createdAt ?? Date.now(), row.seq);
+  }
+
+  const latest = db.prepare('SELECT data FROM wishes ORDER BY seq DESC LIMIT 10');
+  const read = () => latest.all().map((row) => JSON.parse(row.data));
+
+  function checkRateLimit(scopeKey, maxReq, windowMs) {
+    if (!maxReq || maxReq <= 0) return { allowed: true, retryAfterSec: 0 };
+    const now = Date.now();
+    const row = db
+      .prepare(
+        `INSERT INTO rate_limits (ip_hash, window_start, count)
+         VALUES (?, ?, 1)
+         ON CONFLICT(ip_hash) DO UPDATE SET
+           count = CASE WHEN (? - rate_limits.window_start) >= ? THEN 1 ELSE rate_limits.count + 1 END,
+           window_start = CASE WHEN (? - rate_limits.window_start) >= ? THEN ? ELSE rate_limits.window_start END
+         RETURNING window_start, count`
+      )
+      .get(scopeKey, now, now, windowMs, now, windowMs, now);
+    if (row.count > maxReq) {
+      return {
+        allowed: false,
+        retryAfterSec: Math.max(1, Math.ceil((row.window_start + windowMs - now) / 1000)),
+      };
+    }
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  function hang(author, message) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const before = read();
+      const usedSlots = new Set(before.map((w) => w.slotIndex));
+      let freeSlot = null;
+      for (let s = 0; s < 10; s++) {
+        if (!usedSlots.has(s)) {
+          freeSlot = s;
+          break;
+        }
+      }
+      const replacedWish = freeSlot === null ? (before[9] ?? null) : null;
+      const slotIndex = freeSlot !== null ? freeSlot : (replacedWish?.slotIndex ?? 0);
+      const createdAt = Date.now();
+      const newWish = {
+        id: randomUUID(),
+        author,
+        message,
+        slotIndex,
+        isOnTree: true,
+        ornamentType: kinds[slotIndex % 5],
+        createdAt,
+      };
+      db.prepare('INSERT INTO wishes(id, slot_index, data, created_at) VALUES (?, ?, ?, ?)').run(
+        newWish.id,
+        slotIndex,
+        JSON.stringify(newWish),
+        createdAt
+      );
+      db.exec('DELETE FROM wishes WHERE seq NOT IN (SELECT seq FROM wishes ORDER BY seq DESC LIMIT 10)');
+      const allWishes = read();
+      db.exec('COMMIT');
+      return { newWish, replacedWish, allWishes };
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  async function readBody(req, limitBytes = 4096) {
+    let raw = '';
+    req.setEncoding('utf8');
+    for await (const chunk of req) {
+      raw += chunk;
+      if (Buffer.byteLength(raw, 'utf8') > limitBytes) return null;
+    }
+    return raw;
+  }
+
+  const server = createServer(async (req, res) => {
+    function send(status, data, extraHeaders = {}) {
+      res.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        ...extraHeaders,
+      });
+      res.end(JSON.stringify(data));
+    }
+
+    function requireAdmin() {
+      if (!adminToken) {
+        send(503, { error: 'Admin moderation token not configured' });
+        return false;
+      }
+      const auth = req.headers.authorization || '';
+      if (!auth.startsWith('Bearer ') || !safeTokenEqual(auth.slice(7).trim(), adminToken)) {
+        send(401, { error: 'Unauthorized' });
+        return false;
+      }
+      return true;
+    }
+
+    const path = (req.url || '/').split('?')[0];
+
+    if (path === '/healthz') {
+      if (req.method !== 'GET') return send(405, null);
+      const row = db.prepare('SELECT COUNT(*) AS count FROM wishes').get();
+      return send(200, { ok: true, backend: 'sqlite', wishes: row.count });
+    }
+
+    if (path === '/api/wishes') {
+      try {
+        if (req.method === 'GET') return send(200, read());
+        if (req.method !== 'POST') return send(405, null);
+        if (
+          !/^application\/json(;|$)/i.test(req.headers['content-type'] || '') ||
+          req.headers['sec-fetch-site'] === 'cross-site'
+        ) {
+          return send(403, null);
+        }
+        const raw = await readBody(req, 4096);
+        if (raw === null) return send(413, null);
+        const input = JSON.parse(raw);
+        const valid = (value, n) =>
+          typeof value === 'string' && value.trim().length > 0 && value.length <= n;
+        if (input?.isPublic !== true || !valid(input.author, 24) || !valid(input.message, 240)) {
+          return send(400, null);
+        }
+        const limit = checkRateLimit(
+          sha256Hex(`wish:${getClientIp(req)}`),
+          rateLimitMax,
+          rateLimitWindowMs
+        );
+        if (!limit.allowed) {
+          return send(
+            429,
+            { error: 'Too many wishes submitted. Please try again later.' },
+            { 'Retry-After': String(limit.retryAfterSec) }
+          );
+        }
+        return send(201, hang(input.author.trim(), input.message.trim()));
+      } catch (err) {
+        return send(err instanceof SyntaxError ? 400 : 500, null);
+      }
+    }
+
+    const wishMatch = /^\/api\/wishes\/([a-zA-Z0-9-]+)$/.exec(path);
+    if (wishMatch) {
+      if (req.method !== 'DELETE') return send(405, null);
+      if (!requireAdmin()) return;
+      const wishId = wishMatch[1];
+      const info = db.prepare('DELETE FROM wishes WHERE id = ?').run(wishId);
+      if (!info.changes) return send(404, { error: 'Wish not found' });
+      return send(200, { deleted: true, id: wishId, allWishes: read() });
+    }
+
+    const reportMatch = /^\/api\/wishes\/([a-zA-Z0-9-]+)\/report$/.exec(path);
+    if (reportMatch) {
+      if (req.method !== 'POST') return send(405, null);
+      if (
+        !/^application\/json(;|$)/i.test(req.headers['content-type'] || '') ||
+        req.headers['sec-fetch-site'] === 'cross-site'
+      ) {
+        return send(403, null);
+      }
+      const raw = await readBody(req, 1024);
+      if (raw === null) return send(413, null);
+      let reason = 'inappropriate';
+      if (raw.trim()) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.reason === 'string' && parsed.reason.trim()) {
+            reason = parsed.reason.trim().slice(0, 200);
+          }
+        } catch {
+          return send(400, null);
+        }
+      }
+      const reporterHash = sha256Hex(`report:${getClientIp(req)}`);
+      const limit = checkRateLimit(reporterHash, 10, 600_000);
+      if (!limit.allowed) {
+        return send(
+          429,
+          { error: 'Too many reports submitted.' },
+          { 'Retry-After': String(limit.retryAfterSec) }
+        );
+      }
+      db.prepare(
+        'INSERT INTO wish_reports (wish_id, reason, reporter_hash, created_at) VALUES (?, ?, ?, ?)'
+      ).run(reportMatch[1], reason, reporterHash, Date.now());
+      return send(202, { reported: true, wishId: reportMatch[1] });
+    }
+
+    if (path === '/api/admin/reports') {
+      if (req.method !== 'GET') return send(405, null);
+      if (!requireAdmin()) return;
+      const rows = db
+        .prepare(
+          `SELECT r.id, r.wish_id AS wishId, r.reason, r.created_at AS createdAt, w.data AS wishData
+           FROM wish_reports r
+           LEFT JOIN wishes w ON w.id = r.wish_id
+           ORDER BY r.created_at DESC
+           LIMIT 50`
+        )
+        .all();
+      return send(
+        200,
+        rows.map((r) => ({
+          id: r.id,
+          wishId: r.wishId,
+          reason: r.reason,
+          createdAt: r.createdAt,
+          wish: r.wishData ? JSON.parse(r.wishData) : null,
+        }))
+      );
+    }
+
+    if (path.startsWith('/api/')) {
+      return send(404, null);
+    }
+
+    const asset = resolve('dist', '.' + (path === '/' ? '/index.html' : path));
+    if (!asset.startsWith(resolve('dist') + sep)) return send(404, null);
+    try {
+      const bytes = await readFile(asset);
+      const ext = extname(asset);
+      const headers = {
+        'Content-Type': mime[ext] || 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'Cache-Control': path.startsWith('/assets/')
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=300',
+      };
+      const acceptEncoding = String(req.headers['accept-encoding'] || '');
+      if (compressible.has(ext) && bytes.length > 1024 && /\bgzip\b/i.test(acceptEncoding)) {
+        const gz = gzipSync(bytes);
+        headers['Content-Encoding'] = 'gzip';
+        headers['Vary'] = 'Accept-Encoding';
+        res.writeHead(200, headers);
+        res.end(gz);
+        return;
+      }
+      res.writeHead(200, headers);
+      res.end(bytes);
+    } catch {
+      send(404, null);
+    }
+  });
+
+  server.on('close', () => db.close());
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  treeServer(process.env.WISH_DB || 'wishes.sqlite').listen(
+    Number(process.env.PORT || 8787),
+    process.env.HOST || '127.0.0.1'
+  );
 }
