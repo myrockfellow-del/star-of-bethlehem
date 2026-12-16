@@ -45,6 +45,7 @@ export function App() {
   const [elisa,setElisa] = useState(false);
   const [hintIdx, setHintIdx] = useState(0);
   const scrollTweenRef = useRef<gsap.core.Tween | null>(null);
+  const isAutoAnimatingRef = useRef(false);
   const flightDelayRef = useRef<number | null>(null);
   const [highlightedWishId, setHighlightedWishId] = useState<string | null>(
     null
@@ -157,6 +158,7 @@ export function App() {
       end: 'bottom bottom',
       scrub: 0.55,
       onUpdate: (self) => {
+        if (isAutoAnimatingRef.current) return;
         const p = self.progress;
         openProgressRef.current = p;
         setScrollPct(Math.round(p * 100));
@@ -216,31 +218,48 @@ export function App() {
   useEffect(()=>{soundFX.setOpen(isCardOpen)},[isCardOpen]);
   const cast=useMemo(()=>encore?{Santa:encore,Reindeer:encore,Charis:encore,Snowman:encore}:{},[encore]);
 
-  const animateScrollTo = (targetY: number, duration = 1.4) => {
+  const animateCardTo = (targetP: 0 | 1, duration = 1.45) => {
     scrollTweenRef.current?.kill();
-    const proxy = { y: window.scrollY };
+    isAutoAnimatingRef.current = true;
+    const proxy = { p: openProgressRef.current };
     scrollTweenRef.current = gsap.to(proxy, {
-      y: targetY,
+      p: targetP,
       duration,
       ease: 'power2.inOut',
-      onUpdate: () => window.scrollTo(0, proxy.y),
+      onUpdate: () => {
+        openProgressRef.current = proxy.p;
+        setScrollPct(Math.round(proxy.p * 100));
+        setIsCardOpen(proxy.p >= 0.96);
+      },
+      onComplete: () => {
+        openProgressRef.current = targetP;
+        setScrollPct(targetP * 100);
+        setIsCardOpen(targetP === 1);
+        const maxScroll = Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+        window.scrollTo(0, targetP === 1 ? maxScroll : 0);
+        window.setTimeout(() => {
+          ScrollTrigger.refresh();
+          isAutoAnimatingRef.current = false;
+        }, 120);
+      },
     });
   };
 
   const scrollToOpenCard = () => {
-    const el = scrollTrackRef.current;
-    if (!el) return;
     soundFX.unlock();
     soundFX.playPage();
     soundFX.playChime(2);
-    animateScrollTo(Math.max(0, el.scrollHeight - window.innerHeight), 1.45);
+    animateCardTo(1, 1.45);
   };
 
   const scrollToCloseCard = () => {
     soundFX.playPage();
     soundFX.playChime(0);
     setSelectedWishId(null);
-    animateScrollTo(0, 1.25);
+    animateCardTo(0, 1.25);
   };
 
   const handleToggleSound = () => {
