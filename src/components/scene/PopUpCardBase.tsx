@@ -160,15 +160,18 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
     []
   );
   const foilStarGeo = useMemo(() => createFoilStarGeometry(0.14, 0.042), []);
-  const snowDriftGeo = useMemo(() => new THREE.SphereGeometry(1, 14, 12), []);
+  const snowDriftGeo = useMemo(() => new THREE.SphereGeometry(1, 16, 14), []);
   const snowDriftMat = useMemo(
     () =>
-      new THREE.MeshStandardMaterial({
-        color: '#F8FBFF',
-        emissive: '#DCEBFF',
-        emissiveIntensity: 0.2,
-        roughness: 0.86,
+      new THREE.MeshPhysicalMaterial({
+        color: '#FFFFFF',
+        emissive: '#D4E8FF',
+        emissiveIntensity: 0.12,
+        roughness: 0.76,
         metalness: 0,
+        sheen: 0.55,
+        sheenColor: '#FFFFFF',
+        sheenRoughness: 0.55,
       }),
     []
   );
@@ -623,17 +626,25 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
             </mesh>
           ))}
 
-          {/* Cozy 3D Snow Drifts perched along the top crest of the opened storybook arch wall */}
-          <group ref={archSnowRef} visible={false} position={[0, CARD_DEPTH / 2 + 0.01, 0.02]}>
+          {/* Cozy, plump 3D Snow Drifts piled across the top crimson edge of the opened card wall */}
+          <group ref={archSnowRef} visible={false} position={[0, CARD_DEPTH / 2 + 0.02, 0.05]}>
             {[
-              { p: [-4.05, 0.05, 0.02], s: [0.68, 0.14, 0.16] },
-              { p: [-3.3, 0.07, 0.02], s: [0.85, 0.19, 0.17] },
-              { p: [-2.35, 0.04, 0.02], s: [0.76, 0.13, 0.15] },
-              { p: [-1.45, 0.03, 0.01], s: [0.62, 0.11, 0.14] },
-              { p: [1.55, 0.04, 0.01], s: [0.68, 0.12, 0.14] },
-              { p: [2.52, 0.07, 0.02], s: [0.88, 0.18, 0.17] },
-              { p: [3.48, 0.06, 0.02], s: [0.78, 0.15, 0.16] },
-              { p: [4.16, 0.04, 0.02], s: [0.54, 0.12, 0.15] },
+              // Main sculpted snow pillows crowning the top rim
+              { p: [-4.22, 0.08, 0.04], s: [0.68, 0.26, 0.24] },
+              { p: [-3.42, 0.14, 0.05], s: [0.96, 0.36, 0.27] },
+              { p: [-2.35, 0.11, 0.05], s: [0.92, 0.28, 0.25] },
+              { p: [-1.32, 0.07, 0.04], s: [0.78, 0.22, 0.22] },
+              { p: [-0.25, 0.09, 0.04], s: [0.88, 0.25, 0.23] },
+              { p: [0.82, 0.08, 0.04], s: [0.82, 0.23, 0.22] },
+              { p: [1.85, 0.12, 0.05], s: [0.94, 0.31, 0.26] },
+              { p: [2.95, 0.15, 0.05], s: [1.02, 0.38, 0.28] },
+              { p: [3.95, 0.1, 0.04], s: [0.84, 0.28, 0.25] },
+              { p: [4.42, 0.04, 0.04], s: [0.42, 0.2, 0.22] },
+              // Soft overhanging snow tongues draping slightly down the upper crimson border
+              { p: [-4.15, -0.06, 0.1], s: [0.48, 0.22, 0.16] },
+              { p: [-3.15, -0.04, 0.11], s: [0.56, 0.2, 0.15] },
+              { p: [2.75, -0.05, 0.11], s: [0.6, 0.22, 0.16] },
+              { p: [4.05, -0.07, 0.1], s: [0.5, 0.24, 0.16] },
             ].map((m, idx) => (
               <mesh
                 key={`arch-snow-${idx}`}
@@ -654,21 +665,26 @@ export function PopUpCardBase({ openProgressRef, children, onOpenCard }: PopUpCa
         <pointLight position={[-2.5,1.15,1.19]} color="#ffd6ae" intensity={1.44} distance={2.28}/>
         <WinterLight/>
 
-        {/* Soft 3D Snow Drifts hugging the corners & rear crease of the opened pop-up card floor */}
+        {/* Plump 3D Snow Drifts hugging the rear crease & draping over the front crimson rim */}
         <group position={[0, -0.02, 0]}>
           {[
-            // Rear-left & rear-right pillowy snow banks along the card fold crease
-            { p: [-3.82, 0.06, -2.72], s: [0.88, 0.2, 0.56] },
-            { p: [-2.85, 0.05, -2.86], s: [0.95, 0.16, 0.44] },
-            { p: [2.88, 0.05, -2.85], s: [0.96, 0.16, 0.45] },
-            { p: [3.84, 0.06, -2.7], s: [0.88, 0.2, 0.56] },
-            // Gentle front-left & front-right corner snow puffs (clear of CHARIS, lamps & Mailbox!)
-            { p: [-4.02, 0.04, 2.78], s: [0.68, 0.13, 0.36] },
-            { p: [-3.35, 0.03, 2.94], s: [0.54, 0.1, 0.26] },
-            { p: [-1.85, 0.02, 2.96], s: [0.58, 0.08, 0.24] },
-            { p: [1.95, 0.02, 2.96], s: [0.6, 0.08, 0.24] },
-            { p: [3.42, 0.03, 2.94], s: [0.56, 0.1, 0.25] },
-            { p: [4.06, 0.04, 2.8], s: [0.64, 0.12, 0.32] },
+            // Lush rear-left & rear-right corner snowbanks nestled against the card crease
+            { p: [-3.95, 0.18, -2.78], s: [1.15, 0.44, 0.72] },
+            { p: [-2.85, 0.14, -2.92], s: [1.18, 0.34, 0.56] },
+            { p: [2.88, 0.14, -2.9], s: [1.18, 0.34, 0.56] },
+            { p: [3.96, 0.18, -2.76], s: [1.15, 0.44, 0.72] },
+            // Soft snow pillows draping right along the dark crimson front card edge (high contrast!)
+            { p: [-4.12, 0.09, 3.06], s: [0.82, 0.25, 0.42] },
+            { p: [-3.28, 0.07, 3.16], s: [0.76, 0.2, 0.34] },
+            { p: [-2.38, 0.05, 3.22], s: [0.64, 0.15, 0.28] },
+            { p: [-1.18, 0.05, 3.22], s: [0.68, 0.14, 0.26] },
+            { p: [1.32, 0.05, 3.22], s: [0.72, 0.15, 0.27] },
+            { p: [2.52, 0.06, 3.18], s: [0.68, 0.18, 0.32] },
+            { p: [3.38, 0.08, 3.14], s: [0.78, 0.22, 0.36] },
+            { p: [4.16, 0.1, 3.04], s: [0.8, 0.26, 0.42] },
+            // Soft side-edge snow cuffs along the far left/right crimson margins
+            { p: [-4.38, 0.09, -0.45], s: [0.36, 0.22, 0.88] },
+            { p: [4.38, 0.09, -0.55], s: [0.36, 0.22, 0.86] },
           ].map((m, idx) => (
             <mesh
               key={`floor-snow-${idx}`}
