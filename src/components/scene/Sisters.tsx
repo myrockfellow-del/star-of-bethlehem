@@ -269,7 +269,9 @@ export function Elisa({toast,flying=false,startedAt}:{toast:Toast;flying?:boolea
   const start=useRef<number|null>(null);
   const stepPhaseRef=useRef(0);
   const progressRef=useRef(0);
-  const direction=useMemo(()=>Math.random()<.5?-1:1,[]);
+  // Always orbit in the exact same direction (decreasing angle: right -> front -> left)
+  // as Santa, Reindeer, Snowman, and all 4 Gift Boxes!
+  const direction = -1;
   useFrame((_,delta)=>{
     if(!root.current || !head.current || !bag.current || !skirt.current) return;
     const now=performance.now();
