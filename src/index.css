@@ -17,10 +17,12 @@
   body {
     margin: 0;
     padding: 0;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
     font-family: 'Zen Maru Gothic', 'Quicksand', sans-serif;
     background: linear-gradient(180deg, #0A1128 0%, #1C2541 100%);
     color: #FAF7F2;
-    overflow-x: hidden;
   }
 }
 

@@ -2,7 +2,6 @@ import {Cues} from './components/scene/Performance';
 import {QuestTap,useQuests} from './components/ui/LittleQuests';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   BookOpen,
   ArrowRight,
@@ -27,17 +26,14 @@ import {
 import type { CreateWishInput, FlightEvent, WishItem } from './types/wish';
 import { soundFX } from './utils/soundEffects';
 
-gsap.registerPlugin(ScrollTrigger);
-
 export function App() {
   const quests=useQuests();
   const [ready,setReady]=useState(false);
-  const scrollTrackRef = useRef<HTMLDivElement>(null);
   const openProgressRef = useRef(0);
   const celebrateUntilRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
 
-  const [scrollPct, setScrollPct] = useState(0);
+  const [isOpening, setIsOpening] = useState(false);
   const [isCardOpen, setIsCardOpen] = useState(false);
 
   const [wishes, setWishes] = useState<WishItem[]>([]);
@@ -45,7 +41,6 @@ export function App() {
   const [elisa,setElisa] = useState(false);
   const [hintIdx, setHintIdx] = useState(0);
   const scrollTweenRef = useRef<gsap.core.Tween | null>(null);
-  const isAutoAnimatingRef = useRef(false);
   const flightDelayRef = useRef<number | null>(null);
   const [highlightedWishId, setHighlightedWishId] = useState<string | null>(
     null
@@ -147,30 +142,6 @@ export function App() {
     };
   }, []);
 
-  // GSAP ScrollTrigger binding: Scroll 0% -> 100% smoothly unfolds the pop-up card
-  useEffect(() => {
-    const el = scrollTrackRef.current;
-    if (!el) return;
-
-    const trigger = ScrollTrigger.create({
-      trigger: el,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: 0.55,
-      onUpdate: (self) => {
-        if (isAutoAnimatingRef.current) return;
-        const p = self.progress;
-        openProgressRef.current = p;
-        setScrollPct(Math.round(p * 100));
-        setIsCardOpen(p >= 0.92);
-      },
-    });
-
-    return () => {
-      trigger.kill();
-    };
-  }, []);
-
   // Music-box 3.5-second automatic ornament highlight & bubble carousel
   useEffect(() => {
     if (quests.playing || !isCardOpen || isModalOpen || activeFlight || treeWishes.length === 0) {
@@ -220,7 +191,7 @@ export function App() {
 
   const animateCardTo = (targetP: 0 | 1, duration = 1.45) => {
     scrollTweenRef.current?.kill();
-    isAutoAnimatingRef.current = true;
+    setIsOpening(targetP === 1);
     const proxy = { p: openProgressRef.current };
     scrollTweenRef.current = gsap.to(proxy, {
       p: targetP,
@@ -228,27 +199,19 @@ export function App() {
       ease: 'power2.inOut',
       onUpdate: () => {
         openProgressRef.current = proxy.p;
-        setScrollPct(Math.round(proxy.p * 100));
-        setIsCardOpen(proxy.p >= 0.96);
+        if (targetP === 1 && proxy.p >= 0.96) setIsCardOpen(true);
+        if (targetP === 0 && proxy.p <= 0.08) setIsCardOpen(false);
       },
       onComplete: () => {
         openProgressRef.current = targetP;
-        setScrollPct(targetP * 100);
         setIsCardOpen(targetP === 1);
-        const maxScroll = Math.max(
-          0,
-          document.documentElement.scrollHeight - window.innerHeight
-        );
-        window.scrollTo(0, targetP === 1 ? maxScroll : 0);
-        window.setTimeout(() => {
-          ScrollTrigger.refresh();
-          isAutoAnimatingRef.current = false;
-        }, 120);
+        setIsOpening(false);
       },
     });
   };
 
   const scrollToOpenCard = () => {
+    if (isCardOpen || isOpening) return;
     soundFX.unlock();
     soundFX.playPage();
     soundFX.playChime(2);
@@ -259,7 +222,7 @@ export function App() {
     soundFX.playPage();
     soundFX.playChime(0);
     setSelectedWishId(null);
-    animateCardTo(0, 1.25);
+    animateCardTo(0, 1.2);
   };
 
   const handleToggleSound = () => {
@@ -314,7 +277,7 @@ export function App() {
   };
 
   return (
-    <div className="relative min-h-screen w-full">
+    <div className="relative h-dvh w-full overflow-hidden">
       {/* ===== 3D WEBGL POP-UP CARD CANVAS ===== */}
       <QuestTap.Provider value={quests.tap}>
       <Cues.Provider value={cast}>
@@ -345,13 +308,6 @@ export function App() {
       </Cues.Provider>
       </QuestTap.Provider>
 
-      {/* ===== GSAP SCROLLTRACK (pointer-events-none so 3D clicks & OrbitControls always work!) ===== */}
-      <div
-        ref={scrollTrackRef}
-        className="pointer-events-none relative z-0 h-[230vh] w-full"
-        aria-hidden="true"
-      />
-
       {!ready&&<div role="status" className="prelude"><span>✦</span>Lighting the tree…</div>}
       <header className="village-head">
         {isCardOpen?<BethlehemLogo/>:<span/>}
@@ -366,9 +322,9 @@ export function App() {
         <button className="mobile-author" onClick={()=>{soundFX.playChime(spotlight.slotIndex??0);setSelectedWishId(spotlight.id)}}>
           <span aria-hidden>✦</span> Wish from <bdi>{spotlight.author}</bdi> · <em>Tap to read</em>
         </button>}
-      {!isCardOpen?<div className="cover-invite">
+      {!isCardOpen?!isOpening&&<div className="cover-invite">
         <button className="seal" onClick={scrollToOpenCard}>Open the card <ArrowRight size={17}/></button>
-        <span>{scrollPct>0?`Unfolding · ${scrollPct}%`:'Or scroll to unfold'}</span>
+        <span>Tap the card to open</span>
       </div>:<div className="village-menu">
         {offline&&<p role="status">Tree offline. Reconnecting…</p>}
         {toast&&(!quests.playing||activeFlight)&&<p role="status">{toast}</p>}
