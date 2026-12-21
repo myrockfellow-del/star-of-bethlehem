@@ -4,6 +4,7 @@ class ChristmasAudioEngine {
   private music?: number;
   private active = true;
   private opened = false;
+  private callActive = false;
   private bar = 0;
   private next = 0;
 
@@ -23,10 +24,14 @@ class ChristmasAudioEngine {
     this.opened=value;
     this.sync();
   }
+  setCallActive(value:boolean){
+    this.callActive=value;
+    this.sync();
+  }
   sync(){
     const ctx=this.ctx;
     if(!ctx||!this.output)return;
-    const audible=this.enabled&&!document.hidden;
+    const audible=this.enabled&&!document.hidden&&!this.callActive;
     if(audible&&ctx.state!=='running'){
       void ctx.resume().catch(()=>{});
     }

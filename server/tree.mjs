@@ -51,6 +51,24 @@ export function treeServer(file, options = {}) {
   const rateLimitWindowMs = Number(
     options.rateLimitWindowMs ?? Number(process.env.RATE_LIMIT_WINDOW_SEC || 600) * 1000
   );
+  const santaVoiceEnabled =
+    String(options.santaVoiceEnabled ?? process.env.SANTA_VOICE_ENABLED ?? 'true').toLowerCase() !==
+    'false';
+  const santaDailyIpMax = Math.max(1, Number(options.santaDailyIpMax ?? process.env.SANTA_DAILY_IP_MAX ?? 1));
+  const santaDailyGlobalMax = Math.max(
+    1,
+    Number(options.santaDailyGlobalMax ?? process.env.SANTA_DAILY_GLOBAL_MAX ?? 50)
+  );
+  const santaCallMaxSec = Math.min(
+    90,
+    Math.max(30, Number(options.santaCallMaxSec ?? process.env.SANTA_CALL_MAX_SEC ?? 60))
+  );
+  const santaAllowedOrigins = String(
+    options.santaAllowedOrigins ??
+      process.env.SANTA_ALLOWED_ORIGINS ??
+      'http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:8787'
+  );
+  const santaSessionFactory = options.santaSessionFactory ?? null;
 
   const db = new DatabaseSync(file);
   db.exec(`
@@ -85,6 +103,18 @@ export function treeServer(file, options = {}) {
       character_id TEXT NOT NULL,
       theme TEXT NOT NULL DEFAULT 'vellum',
       created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS santa_call_ip_daily (
+      day_key TEXT NOT NULL,
+      ip_hash TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (day_key, ip_hash)
+    );
+    CREATE TABLE IF NOT EXISTS santa_call_global_daily (
+      day_key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
     );
   `);
 
@@ -393,6 +423,87 @@ export function treeServer(file, options = {}) {
         .get(cardMatch[1]);
       if (!row) return send(404, { error: 'Card not found' });
       return send(200, row);
+    }
+
+    if (path === '/api/santa/session') {
+      if (req.method !== 'POST') return send(405, null);
+      const busyMsg =
+        'Santa is busy feeding the reindeers right now! Please leave him a written wish instead.';
+      if (!santaVoiceEnabled) {
+        return send(503, { code: 'off_duty', error: busyMsg });
+      }
+      if (req.headers['sec-fetch-site'] === 'cross-site') {
+        return send(403, { code: 'origin_denied', error: 'Forbidden origin' });
+      }
+      const allowedSet = new Set(
+        santaAllowedOrigins
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      );
+      let reqOrigin = String(req.headers.origin || '');
+      if (!reqOrigin && req.headers.referer) {
+        try {
+          reqOrigin = new URL(String(req.headers.referer)).origin;
+        } catch {
+          reqOrigin = '';
+        }
+      }
+      if (!reqOrigin || !allowedSet.has(reqOrigin)) {
+        return send(403, { code: 'origin_denied', error: 'Forbidden origin' });
+      }
+      const now = Date.now();
+      const dayKey = new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+      const ipHash = sha256Hex(`santa:${getClientIp(req)}`);
+      const ipRow = db
+        .prepare('SELECT count FROM santa_call_ip_daily WHERE day_key = ? AND ip_hash = ?')
+        .get(dayKey, ipHash);
+      const globalRow = db
+        .prepare('SELECT count FROM santa_call_global_daily WHERE day_key = ?')
+        .get(dayKey);
+      if ((ipRow?.count ?? 0) >= santaDailyIpMax) {
+        return send(429, { code: 'ip_daily_limit', error: busyMsg });
+      }
+      if ((globalRow?.count ?? 0) >= santaDailyGlobalMax) {
+        return send(429, { code: 'global_daily_limit', error: busyMsg });
+      }
+      const apiKey = String(options.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '').trim();
+      if (!santaSessionFactory && !apiKey) {
+        return send(503, { code: 'not_configured', error: busyMsg });
+      }
+
+      db.prepare(
+        `INSERT INTO santa_call_ip_daily (day_key, ip_hash, count, updated_at)
+         VALUES (?, ?, 1, ?)
+         ON CONFLICT(day_key, ip_hash) DO UPDATE SET count = count + 1, updated_at = ?`
+      ).run(dayKey, ipHash, now, now);
+      db.prepare(
+        `INSERT INTO santa_call_global_daily (day_key, count, updated_at)
+         VALUES (?, 1, ?)
+         ON CONFLICT(day_key) DO UPDATE SET count = count + 1, updated_at = ?`
+      ).run(dayKey, now, now);
+
+      try {
+        if (santaSessionFactory) {
+          const data = await santaSessionFactory({ maxDurationSec: santaCallMaxSec });
+          return send(201, {
+            interactionId: data.interactionId,
+            authToken: data.authToken,
+            maxDurationSec: santaCallMaxSec,
+            model: 'gemini-live-duplex-1',
+            voice: 'Umbriel',
+          });
+        }
+        return send(503, { code: 'not_configured', error: busyMsg });
+      } catch {
+        db.prepare(
+          'UPDATE santa_call_ip_daily SET count = MAX(0, count - 1) WHERE day_key = ? AND ip_hash = ?'
+        ).run(dayKey, ipHash);
+        db.prepare(
+          'UPDATE santa_call_global_daily SET count = MAX(0, count - 1) WHERE day_key = ?'
+        ).run(dayKey);
+        return send(502, { code: 'upstream_error', error: busyMsg });
+      }
     }
 
     if (path.startsWith('/api/')) {

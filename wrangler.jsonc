@@ -13,7 +13,12 @@
   },
   "vars": {
     "RATE_LIMIT_MAX": "5",
-    "RATE_LIMIT_WINDOW_SEC": "600"
+    "RATE_LIMIT_WINDOW_SEC": "600",
+    "SANTA_VOICE_ENABLED": "true",
+    "SANTA_DAILY_IP_MAX": "1",
+    "SANTA_DAILY_GLOBAL_MAX": "50",
+    "SANTA_CALL_MAX_SEC": "60",
+    "SANTA_ALLOWED_ORIGINS": "https://star-of-bethlehem.star-of-bethlehem.workers.dev"
   },
   "d1_databases": [
     {

@@ -1,17 +1,21 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { FlatBethlehemStarSvg } from './PostcardArtwork';
 
 export function Letter({
   title,
   children,
   close,
+  onBack,
+  hideStar = false,
   busy = false,
   theme = 'velvet',
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  onBack?: () => void;
+  hideStar?: boolean;
   busy?: boolean;
   theme?: 'velvet' | 'vellum';
 }) {
@@ -32,6 +36,17 @@ export function Letter({
       }}
     >
       <div className="folio">
+        {onBack && (
+          <button
+            type="button"
+            className="back-btn"
+            disabled={busy}
+            onClick={onBack}
+            aria-label="Back to options"
+          >
+            <ArrowLeft size={19} />
+          </button>
+        )}
         <button
           type="button"
           className="dismiss"
@@ -41,9 +56,11 @@ export function Letter({
         >
           <X size={19} />
         </button>
-        <div className="letter-star-head">
-          <FlatBethlehemStarSvg size={70} />
-        </div>
+        {!hideStar && (
+          <div className="letter-star-head">
+            <FlatBethlehemStarSvg size={70} />
+          </div>
+        )}
         {children}
       </div>
     </dialog>

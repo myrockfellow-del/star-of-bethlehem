@@ -6,6 +6,12 @@ export interface Env {
   ADMIN_TOKEN?: string;
   RATE_LIMIT_MAX?: string;
   RATE_LIMIT_WINDOW_SEC?: string;
+  GEMINI_API_KEY?: string;
+  SANTA_VOICE_ENABLED?: string;
+  SANTA_DAILY_IP_MAX?: string;
+  SANTA_DAILY_GLOBAL_MAX?: string;
+  SANTA_CALL_MAX_SEC?: string;
+  SANTA_ALLOWED_ORIGINS?: string;
 }
 
 interface WishRecord {
@@ -23,6 +29,51 @@ const DEFAULT_RATE_LIMIT_MAX = 5;
 const DEFAULT_RATE_LIMIT_WINDOW_SEC = 600;
 const VALID_CARD_CHARACTERS = new Set(['santa', 'reindeer', 'snowman', 'elisa', 'charis']);
 const VALID_CARD_THEMES = new Set(['vellum', 'velvet']);
+
+const SANTA_MODEL_ID = 'gemini-live-duplex-1';
+const SANTA_VOICE_NAME = 'Umbriel';
+const SANTA_BUSY_MESSAGE =
+  'Santa is busy feeding the reindeers right now! Please leave him a written wish instead.';
+const SANTA_SYSTEM_INSTRUCTION = `You are Santa Claus answering a magical North Pole hotline inside an interactive Christmas Wish Card web app.
+Personality: Warm, jolly, gentle, playful, and concise—like a cozy plush-toy Santa who genuinely loves hearing people's holiday wishes.
+Voice & Pacing Rules:
+- Keep every reply short and conversational (1 to 3 sentences max) so the call feels snappy and natural.
+- Greet the caller warmly with a soft "Ho ho ho!" when the call connects, and invite them to share their Christmas wish.
+- React with delight to their wish, ask at most one lighthearted follow-up question, and wrap up with a heartfelt Christmas blessing.
+- If the caller interrupts you, stop gracefully and respond directly to what they just said.
+- Match the caller's language naturally (default to warm, simple English; if they speak Traditional Chinese, reply in warm, natural Traditional Chinese).`;
+
+function getTaipeiDayKey(nowMs = Date.now()): string {
+  return new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function isOriginAllowed(request: Request, url: URL, allowedCsv?: string): boolean {
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return false;
+  const rawOrigin = request.headers.get('origin') || '';
+  let reqOrigin = rawOrigin;
+  if (!reqOrigin) {
+    const referer = request.headers.get('referer') || '';
+    try {
+      reqOrigin = referer ? new URL(referer).origin : '';
+    } catch {
+      reqOrigin = '';
+    }
+  }
+  if (!reqOrigin) return false;
+
+  const allowSet = new Set(
+    (allowedCsv || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    allowSet.add(url.origin);
+    allowSet.add('http://localhost:5173');
+    allowSet.add('http://127.0.0.1:5173');
+  }
+  return allowSet.has(reqOrigin);
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -544,6 +595,169 @@ export default {
         .first();
       if (!row) return jsonResponse(404, { error: 'Card not found' });
       return jsonResponse(200, row);
+    }
+
+    // Mint an ephemeral Gemini Live session for Call Out Santa: POST /api/santa/session
+    if (pathname === '/api/santa/session') {
+      if (request.method !== 'POST') return jsonResponse(405, null);
+
+      // Gate 1: Remote kill-switch
+      if ((env.SANTA_VOICE_ENABLED ?? 'true').toLowerCase() === 'false') {
+        return jsonResponse(503, { code: 'off_duty', error: SANTA_BUSY_MESSAGE });
+      }
+
+      // Gate 2: Origin whitelist (only production domain)
+      if (!isOriginAllowed(request, url, env.SANTA_ALLOWED_ORIGINS)) {
+        return jsonResponse(403, { code: 'origin_denied', error: 'Forbidden origin' });
+      }
+
+      // Ensure Cloudflare Worker Secret is configured before consuming quota
+      const apiKey = env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return jsonResponse(503, { code: 'not_configured', error: SANTA_BUSY_MESSAGE });
+      }
+
+      const ipMax = Math.max(1, Number(env.SANTA_DAILY_IP_MAX ?? 1));
+      const globalMax = Math.max(1, Number(env.SANTA_DAILY_GLOBAL_MAX ?? 50));
+      const maxDurationSec = Math.min(90, Math.max(30, Number(env.SANTA_CALL_MAX_SEC ?? 60)));
+      const now = Date.now();
+      const dayKey = getTaipeiDayKey(now);
+      const ipHash = await sha256Hex(`santa:${getClientIp(request)}`);
+
+      // Gate 3 & 4: Per-IP daily limit (1/day) & Global daily circuit breaker (50/day)
+      const [ipRow, globalRow] = await Promise.all([
+        env.WISH_DB.prepare(
+          'SELECT count FROM santa_call_ip_daily WHERE day_key = ?1 AND ip_hash = ?2'
+        )
+          .bind(dayKey, ipHash)
+          .first<{ count: number }>(),
+        env.WISH_DB.prepare('SELECT count FROM santa_call_global_daily WHERE day_key = ?1')
+          .bind(dayKey)
+          .first<{ count: number }>(),
+      ]);
+
+      if ((ipRow?.count ?? 0) >= ipMax) {
+        return jsonResponse(429, {
+          code: 'ip_daily_limit',
+          error: SANTA_BUSY_MESSAGE,
+        });
+      }
+      if ((globalRow?.count ?? 0) >= globalMax) {
+        return jsonResponse(429, {
+          code: 'global_daily_limit',
+          error: SANTA_BUSY_MESSAGE,
+        });
+      }
+
+      // Reserve quota atomically before calling Google API
+      await env.WISH_DB.batch([
+        env.WISH_DB.prepare(
+          `INSERT INTO santa_call_ip_daily (day_key, ip_hash, count, updated_at)
+           VALUES (?1, ?2, 1, ?3)
+           ON CONFLICT(day_key, ip_hash) DO UPDATE SET count = count + 1, updated_at = ?3`
+        ).bind(dayKey, ipHash, now),
+        env.WISH_DB.prepare(
+          `INSERT INTO santa_call_global_daily (day_key, count, updated_at)
+           VALUES (?1, 1, ?2)
+           ON CONFLICT(day_key) DO UPDATE SET count = count + 1, updated_at = ?2`
+        ).bind(dayKey, now),
+      ]);
+
+      const rollbackQuota = async () => {
+        try {
+          await env.WISH_DB.batch([
+            env.WISH_DB.prepare(
+              `UPDATE santa_call_ip_daily SET count = MAX(0, count - 1) WHERE day_key = ?1 AND ip_hash = ?2`
+            ).bind(dayKey, ipHash),
+            env.WISH_DB.prepare(
+              `UPDATE santa_call_global_daily SET count = MAX(0, count - 1) WHERE day_key = ?1`
+            ).bind(dayKey),
+          ]);
+        } catch {
+          // Best-effort rollback
+        }
+      };
+
+      try {
+        // 1. Create locked server-side Gemini Live Interaction (store: false required)
+        const createRes = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            model: SANTA_MODEL_ID,
+            store: false,
+            system_instruction: SANTA_SYSTEM_INSTRUCTION,
+            response_modalities: ['audio'],
+            generation_config: {
+              speech_config: [{ voice: SANTA_VOICE_NAME }],
+            },
+          }),
+        });
+
+        if (!createRes.ok) {
+          await rollbackQuota();
+          const upstreamStatus = createRes.status === 429 ? 429 : 502;
+          return jsonResponse(upstreamStatus, {
+            code: upstreamStatus === 429 ? 'upstream_quota' : 'upstream_error',
+            error: SANTA_BUSY_MESSAGE,
+          });
+        }
+
+        const interactionData = (await createRes.json()) as { id?: string };
+        const rawId = interactionData.id?.trim() || '';
+        const interactionId = rawId.replace(/^interactions\//, '');
+        if (!interactionId) {
+          await rollbackQuota();
+          return jsonResponse(502, { code: 'invalid_interaction', error: SANTA_BUSY_MESSAGE });
+        }
+
+        // 2. Mint short-lived interaction-scoped ephemeral auth token (hard server-side deadline!)
+        const expireTime = new Date(Date.now() + (maxDurationSec + 35) * 1000).toISOString();
+        const tokenRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/interactions/${encodeURIComponent(interactionId)}/auth_tokens`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            body: JSON.stringify({ expire_time: expireTime }),
+          }
+        );
+
+        if (!tokenRes.ok) {
+          await rollbackQuota();
+          const upstreamStatus = tokenRes.status === 429 ? 429 : 502;
+          return jsonResponse(upstreamStatus, {
+            code: upstreamStatus === 429 ? 'upstream_quota' : 'token_error',
+            error: SANTA_BUSY_MESSAGE,
+          });
+        }
+
+        const tokenData = (await tokenRes.json()) as { auth_token?: string; name?: string };
+        const rawToken = (tokenData.auth_token || tokenData.name || '').trim();
+        if (!rawToken) {
+          await rollbackQuota();
+          return jsonResponse(502, { code: 'invalid_token', error: SANTA_BUSY_MESSAGE });
+        }
+        const authToken = rawToken.startsWith('auth_tokens/')
+          ? rawToken
+          : `auth_tokens/${rawToken}`;
+
+        return jsonResponse(201, {
+          interactionId,
+          authToken,
+          maxDurationSec,
+          model: SANTA_MODEL_ID,
+          voice: SANTA_VOICE_NAME,
+        });
+      } catch {
+        await rollbackQuota();
+        return jsonResponse(502, { code: 'upstream_network_error', error: SANTA_BUSY_MESSAGE });
+      }
     }
 
     if (pathname.startsWith('/api/')) {

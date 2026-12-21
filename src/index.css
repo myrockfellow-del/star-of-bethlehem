@@ -152,6 +152,7 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
 .folio:before,.folio:after{content:"✦";position:absolute;color:#b0823e;bottom:-1px;font-size:15px}
 .folio:before{left:7px}.folio:after{right:7px}
 .dismiss{position:absolute;right:6px;top:6px;width:44px}
+.back-btn{position:absolute;left:6px;top:6px;width:44px}
 .woodcut{width:215px;max-width:78%;margin:auto}
 .letter h2{text-align:center;font:normal 34px/1.12 Georgia,serif;letter-spacing:.115em;margin:6px auto 20px;text-indent:.115em}
 .field{display:block;font:700 11px/1.4 Arial,sans-serif;color:#833047;letter-spacing:.19em;text-transform:uppercase}
@@ -272,8 +273,8 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
   border-radius:6px;
 }
 .letter--velvet .folio:before,.letter--velvet .folio:after{color:#ebc778}
-.letter--velvet .dismiss{color:#ffe6aa;border-radius:50%}
-.letter--velvet .dismiss:hover{background:rgba(255,232,175,.14)}
+.letter--velvet .dismiss,.letter--velvet .back-btn{color:#ffe6aa;border-radius:50%}
+.letter--velvet .dismiss:hover,.letter--velvet .back-btn:hover{background:rgba(255,232,175,.14)}
 .letter--velvet h2{color:#ffebba;text-shadow:0 1px 12px rgba(255,205,105,.24)}
 .letter--velvet .field{color:#f5d48a}
 .letter--velvet .ink p,
@@ -556,3 +557,319 @@ button:focus-visible,.letter :focus-visible{outline:3px solid #cb8d35;outline-of
   box-shadow:0 4px 16px rgba(4,10,24,.48);
 }
 .village-menu .recipient-reopen:hover{transform:translateY(-1px)}
+
+/* ===== ENTRY SELECTION MODAL (WRITE A WISH / CALL OUT SANTA) ===== */
+.wish-entry{text-align:center;padding:2px 0 4px}
+.wish-entry .wish-entry-title{
+  font:italic 26px/1.18 Georgia,serif;
+  letter-spacing:.02em;
+  text-indent:0;
+  margin:4px auto 8px;
+}
+.wish-entry-sub{
+  margin:0 auto 18px;
+  max-width:330px;
+  font:13.5px/1.48 Arial,sans-serif;
+  color:rgba(255,244,220,.84);
+}
+.wish-entry-grid{display:flex;flex-direction:column;gap:12px}
+.letter button.wish-entry-card{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  text-align:left;
+  width:100%;
+  padding:14px 15px;
+  gap:13px;
+  border-radius:14px;
+  border:1px solid rgba(238,204,132,.56);
+  background:linear-gradient(155deg,rgba(255,244,218,.13),rgba(255,232,178,.05));
+  color:#fff6df;
+  box-shadow:0 8px 22px rgba(18,3,8,.34);
+  transition:transform .2s,border-color .2s,background-color .2s,box-shadow .2s;
+}
+.letter button.wish-entry-card:hover{
+  transform:translateY(-2px);
+  border-color:#ffe7a8;
+  background:linear-gradient(155deg,rgba(255,244,218,.2),rgba(255,232,178,.09));
+  box-shadow:0 10px 26px rgba(255,212,115,.22);
+}
+.letter button.wish-entry-card--hotline{
+  border-color:rgba(255,218,125,.82);
+  background:linear-gradient(155deg,rgba(245,204,110,.22),rgba(130,20,42,.28));
+}
+.wish-entry-icon{
+  flex:none;
+  width:46px;
+  height:46px;
+  border-radius:50%;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.wish-entry-icon--write{
+  background:rgba(255,244,218,.16);
+  border:1px solid rgba(242,208,132,.55);
+  color:#ffe7ad;
+}
+.wish-entry-icon--call{
+  background:linear-gradient(155deg,#f6d78a,#c99438);
+  color:#4b0a1a;
+  box-shadow:0 0 18px rgba(255,214,112,.45);
+}
+.wish-entry-body{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.wish-entry-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wish-entry-head strong{font:700 17px/1.2 Georgia,serif;color:#fff7e2}
+.wish-entry-tag{
+  font:700 10.5px/1 Arial,sans-serif;
+  font-style:normal;
+  letter-spacing:.05em;
+  padding:4px 8px;
+  border-radius:999px;
+  background:rgba(255,244,218,.14);
+  border:1px solid rgba(235,200,124,.4);
+  color:#ffe9b5;
+}
+.wish-entry-tag--live{
+  background:rgba(24,184,96,.22);
+  border-color:rgba(110,242,165,.55);
+  color:#c8ffe0;
+}
+.wish-entry-body small{
+  font:12.5px/1.38 Arial,sans-serif;
+  color:rgba(255,244,218,.8);
+}
+.wish-entry-note{
+  margin:16px 0 0;
+  font:italic 12px/1.35 Georgia,serif;
+  color:rgba(245,214,142,.82);
+}
+
+/* ===== CALL OUT SANTA (NORTH POLE HOTLINE PHONE UI) ===== */
+@keyframes santaSway{
+  0%,100%{transform:rotate(-3.5deg) translateY(0px)}
+  50%{transform:rotate(3.5deg) translateY(-2px)}
+}
+@keyframes santaBreathe{
+  0%,100%{transform:scale(1) translateY(0px)}
+  50%{transform:scale(1.028) translateY(-2px)}
+}
+@keyframes santaSpeakBounce{
+  0%,100%{transform:translateY(0px) scale(1)}
+  35%{transform:translateY(-3.5px) scale(1.03)}
+  70%{transform:translateY(1px) scale(0.99)}
+}
+@keyframes santaBeardTalk{
+  0%,100%{transform:translateY(0px) scaleY(1)}
+  50%{transform:translateY(2.2px) scaleY(1.05)}
+}
+@keyframes santaHaloPulse{
+  0%,100%{transform:scale(0.98);opacity:.42}
+  50%{transform:scale(1.18);opacity:.82}
+}
+
+.santa-call{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  padding:8px 0 4px;
+}
+.santa-call .santa-call-title{
+  font:normal 29px/1.15 Georgia,serif;
+  letter-spacing:.04em;
+  text-indent:0;
+  margin:2px auto 10px;
+}
+.santa-timer-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 14px;
+  border-radius:999px;
+  background:rgba(12,24,48,.52);
+  border:1px solid rgba(238,204,132,.56);
+  color:#ffeab8;
+  font:700 13px/1 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.08em;
+  margin-bottom:14px;
+}
+.santa-timer-pill.is-urgent{
+  background:rgba(180,42,32,.65);
+  border-color:#ffd166;
+  color:#fff4c2;
+  box-shadow:0 0 18px rgba(255,196,76,.45);
+}
+
+.santa-avatar-stage{
+  position:relative;
+  width:154px;
+  height:154px;
+  display:grid;
+  place-items:center;
+  margin:4px auto 12px;
+}
+.santa-ring{
+  position:absolute;
+  inset:6px;
+  border-radius:50%;
+  pointer-events:none;
+}
+.santa-ring--outer{
+  border:2px solid rgba(255,214,118,.48);
+  box-shadow:0 0 28px rgba(255,209,102,var(--santa-glow,.28));
+  transition:transform .09s ease-out,opacity .2s;
+}
+.santa-ring--inner{
+  inset:14px;
+  border:1.5px solid rgba(255,235,176,.35);
+  transition:transform .12s ease-out;
+}
+.santa-avatar-stage--connecting .santa-ring--outer{
+  animation:santaHaloPulse 1.8s ease-in-out infinite;
+}
+.santa-avatar-stage--listening .santa-ring--outer{
+  transform:scale(var(--mic-scale,1));
+  border-color:rgba(134,242,190,.7);
+  box-shadow:0 0 26px rgba(114,234,176,.36);
+}
+.santa-avatar-stage--listening .santa-ring--inner{
+  transform:scale(calc(0.95 + (var(--mic-scale,1) - 1) * 0.65));
+  border-color:rgba(182,250,218,.48);
+}
+.santa-avatar-stage--speaking .santa-ring--outer{
+  transform:scale(var(--mic-scale,1.1));
+  border-color:rgba(255,218,120,.92);
+  box-shadow:0 0 36px rgba(255,204,88,var(--santa-glow,.7));
+}
+.santa-avatar-stage--speaking .santa-ring--inner{
+  animation:santaHaloPulse 0.9s ease-in-out infinite;
+  border-color:rgba(255,236,174,.65);
+}
+
+.santa-portrait-shell{
+  position:relative;
+  width:128px;
+  height:128px;
+  border-radius:50%;
+  box-shadow:0 12px 32px rgba(6,10,24,.55);
+  overflow:hidden;
+}
+.santa-portrait-svg{width:100%;height:100%;display:block}
+.santa-head-group{transform-origin:60px 66px}
+.santa-beard-group{transform-origin:60px 72px}
+.santa-avatar-stage--connecting .santa-head-group{
+  animation:santaSway 1.7s ease-in-out infinite;
+}
+.santa-avatar-stage--listening .santa-head-group{
+  animation:santaBreathe 2.8s ease-in-out infinite;
+}
+.santa-avatar-stage--speaking .santa-head-group{
+  animation:santaSpeakBounce 0.55s ease-in-out infinite;
+}
+.santa-avatar-stage--speaking .santa-beard-group{
+  animation:santaBeardTalk 0.28s ease-in-out infinite;
+}
+
+.santa-badge-dot{
+  position:absolute;
+  right:18px;
+  bottom:16px;
+  width:14px;
+  height:14px;
+  border-radius:50%;
+  border:2px solid #590c1e;
+}
+.santa-badge-dot--dial{background:#ffd166;animation:santaHaloPulse 1.1s infinite}
+.santa-badge-dot--live{background:#34d399;box-shadow:0 0 10px #34d399}
+.santa-badge-dot--speak{background:#ffcf56;box-shadow:0 0 12px #ffcf56}
+
+.santa-call-status{
+  margin:0 0 12px;
+  font:italic 16px/1.35 Georgia,serif;
+  color:#fff4d4;
+}
+
+.santa-storm-banner{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  width:100%;
+  padding:10px 13px;
+  margin-bottom:18px;
+  border-radius:12px;
+  background:rgba(14,26,52,.42);
+  border:1px dashed rgba(235,204,136,.48);
+  color:#eef6ff;
+  font:12.5px/1.42 Arial,sans-serif;
+  text-align:left;
+}
+.santa-storm-banner svg{flex:none;color:#bfe4ff}
+.santa-storm-banner.is-urgent{
+  background:rgba(165,36,28,.48);
+  border-style:solid;
+  border-color:#ffd166;
+  color:#fff6d6;
+}
+.santa-storm-banner.is-urgent svg{color:#ffd166}
+
+.santa-controls{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:24px;
+  margin:4px 0 6px;
+}
+.letter button.santa-ctrl-btn{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  width:76px;
+  height:76px;
+  border-radius:50%;
+  border:1px solid rgba(238,204,132,.52);
+  background:rgba(255,244,218,.12);
+  color:#fff5dc;
+  font:600 11px/1 Arial,sans-serif;
+  box-shadow:0 8px 20px rgba(10,3,8,.38);
+}
+.letter button.santa-ctrl-btn:hover:enabled{
+  transform:translateY(-2px);
+  background:rgba(255,244,218,.22);
+}
+.letter button.santa-ctrl-btn.is-muted{
+  background:rgba(255,212,112,.26);
+  border-color:#ffe394;
+  color:#ffe9a8;
+}
+.letter button.santa-ctrl-btn--hangup{
+  background:linear-gradient(160deg,#ef3b4a,#b91225);
+  border:1.5px solid #ff9aa3;
+  color:#ffffff;
+  box-shadow:0 8px 24px rgba(210,20,42,.52);
+}
+.letter button.santa-ctrl-btn--hangup:hover:enabled{
+  background:linear-gradient(160deg,#ff4a59,#c81529);
+  box-shadow:0 10px 28px rgba(235,34,54,.65);
+}
+
+.santa-fallback-box{
+  width:100%;
+  padding:14px 14px 16px;
+  border-radius:12px;
+  background:rgba(255,244,218,.08);
+  border:1px solid rgba(238,204,132,.36);
+}
+.santa-fallback-box p{
+  margin:0 0 14px;
+  font:14px/1.5 Arial,sans-serif;
+  color:#fff5de;
+}
+.santa-fallback-actions{
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}

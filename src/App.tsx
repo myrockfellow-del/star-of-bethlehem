@@ -15,6 +15,8 @@ import { ChristmasScene } from './components/scene/ChristmasScene';
 import { BethlehemLogo } from './components/ui/BethlehemLogo';
 import { WishCard } from './components/ui/WishComposerModal';
 import { FriendCardModal } from './components/ui/FriendCardModal';
+import { WishEntryModal } from './components/ui/WishEntryModal';
+import { CallSantaModal } from './components/ui/CallSantaModal';
 import { BlessingModal } from './components/ui/BlessingModal';
 import {
   pickRandomBlessingVerse,
@@ -49,6 +51,8 @@ export function App() {
   );
   const [selectedWishId, setSelectedWishId] = useState<string | null>(null);
   const [wishComposerOpen, setWishComposerOpen] = useState(false);
+  const [wishEntryOpen, setWishEntryOpen] = useState(false);
+  const [santaCallOpen, setSantaCallOpen] = useState(false);
   const [activeFlight, setActiveFlight] = useState<FlightEvent | null>(null);
   const [incomingCard, setIncomingCard] = useState<FriendCard | null>(null);
   const recipientPendingRef = useRef(false);
@@ -89,7 +93,14 @@ export function App() {
     wishComposerOpen ||
     selectedWishId !== null ||
     blessingState.open ||
-    friendCardModal.open;
+    friendCardModal.open ||
+    wishEntryOpen ||
+    santaCallOpen;
+
+  const openWishEntry = useCallback(() => {
+    setMailboxChompSignal((c) => c + 1);
+    setWishEntryOpen(true);
+  }, []);
 
   const openFriendCardComposer = useCallback(() => {
     setMailboxChompSignal((c) => c + 1);
@@ -359,7 +370,7 @@ export function App() {
         onOpenWishModal={() => {
           if (isCardOpen && !activeFlight && !isModalOpen) {
             soundFX.playChime(3);
-            openFriendCardComposer();
+            openWishEntry();
           }
         }}
         onFlightComplete={handleFlightComplete}
@@ -412,7 +423,7 @@ export function App() {
               : 'Pinch to zoom · Drag to turn'}
         </small>}
         {!quests.playing&&<nav aria-label="Tree actions">
-          <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);openFriendCardComposer()}}>
+          <button className="seal" disabled={!!activeFlight} onClick={()=>{soundFX.playChime(3);openWishEntry()}}>
             <Mail size={17}/>Send a wish card
           </button>
           <button disabled={!!activeFlight||!wishes.length} onClick={()=>{soundFX.playChime(1);if(wishes[0])setSelectedWishId(wishes[0].id)}}>
@@ -434,6 +445,35 @@ export function App() {
           setSelectedWishId(wishes[(index+dir+wishes.length)%wishes.length].id);
         }}/>}
 
+      {wishEntryOpen && (
+        <WishEntryModal
+          onClose={() => setWishEntryOpen(false)}
+          onChooseWrite={() => {
+            setWishEntryOpen(false);
+            openFriendCardComposer();
+          }}
+          onChooseCall={() => {
+            setWishEntryOpen(false);
+            setSantaWaveSignal((c) => c + 1);
+            setSantaCallOpen(true);
+          }}
+        />
+      )}
+
+      {santaCallOpen && (
+        <CallSantaModal
+          onClose={() => setSantaCallOpen(false)}
+          onBack={() => {
+            setSantaCallOpen(false);
+            setWishEntryOpen(true);
+          }}
+          onSwitchToWrite={() => {
+            setSantaCallOpen(false);
+            openFriendCardComposer();
+          }}
+        />
+      )}
+
       {friendCardModal.open && (
         <FriendCardModal
           key={friendCardModal.nonce}
@@ -442,6 +482,10 @@ export function App() {
           onClose={() =>
             setFriendCardModal((prev) => ({ ...prev, open: false }))
           }
+          onBack={() => {
+            setFriendCardModal((prev) => ({ ...prev, open: false }));
+            setWishEntryOpen(true);
+          }}
           onCreated={() => {
             setSantaWaveSignal((c) => c + 1);
             celebrateUntilRef.current = performance.now() + 2600;

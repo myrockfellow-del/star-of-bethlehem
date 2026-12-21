@@ -22,12 +22,14 @@ export function FriendCardModal({
   initialCard,
   isRecipientView = false,
   onClose,
+  onBack,
   onCreated,
   onSendReply,
 }: {
   initialCard: FriendCard | null;
   isRecipientView?: boolean;
   onClose: () => void;
+  onBack?: () => void;
   onCreated?: (card: FriendCard) => void;
   onSendReply?: () => void;
 }) {
@@ -138,6 +140,7 @@ export function FriendCardModal({
     <Letter
       title={activeCard ? `Christmas Card for ${activeCard.toName}` : 'Send a Wish Card'}
       close={onClose}
+      onBack={!isRecipientView ? onBack : undefined}
       busy={busy}
       theme={activeTheme}
     >

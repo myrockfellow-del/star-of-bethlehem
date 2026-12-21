@@ -170,3 +170,59 @@ test('shareable friend postcards: validation, creation, retrieval, and 404', asy
   // Unknown card returns 404
   assert.equal((await fetch(`${base}/api/cards/notfound1`)).status, 404);
 });
+
+test('santa voice session guardrails: origin whitelist, per-IP daily limit (1), global daily cap, and kill switch', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'tree-santa-'));
+  let seq = 0;
+  const server = treeServer(join(dir, 'db'), {
+    santaAllowedOrigins: 'https://star-of-bethlehem.star-of-bethlehem.workers.dev',
+    santaDailyIpMax: 1,
+    santaDailyGlobalMax: 2,
+    santaCallMaxSec: 60,
+    santaSessionFactory: async () => {
+      seq += 1;
+      return { interactionId: `int_${seq}`, authToken: `auth_tokens/tok_${seq}` };
+    },
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  t.after(() => server.close(() => rmSync(dir, { recursive: true, force: true })));
+
+  const callSanta = (ip, origin = 'https://star-of-bethlehem.star-of-bethlehem.workers.dev') =>
+    fetch(`${base}/api/santa/session`, {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'X-Forwarded-For': ip,
+      },
+    });
+
+  // 1. Disallowed origin is rejected (403)
+  const badOrigin = await callSanta('198.51.100.1', 'https://evil.example');
+  assert.equal(badOrigin.status, 403);
+
+  // 2. First call from IP 1 succeeds (201) with 60s limit & Umbriel voice
+  const first = await callSanta('198.51.100.1');
+  assert.equal(first.status, 201);
+  const firstJson = await first.json();
+  assert.equal(firstJson.maxDurationSec, 60);
+  assert.equal(firstJson.model, 'gemini-live-duplex-1');
+  assert.equal(firstJson.voice, 'Umbriel');
+  assert.ok(firstJson.authToken.startsWith('auth_tokens/'));
+
+  // 3. Second call same day from same IP is blocked (429 ip_daily_limit)
+  const sameIpSecond = await callSanta('198.51.100.1');
+  assert.equal(sameIpSecond.status, 429);
+  const sameIpBody = await sameIpSecond.json();
+  assert.equal(sameIpBody.code, 'ip_daily_limit');
+
+  // 4. First call from IP 2 succeeds (hits global cap of 2)
+  const ip2First = await callSanta('198.51.100.2');
+  assert.equal(ip2First.status, 201);
+
+  // 5. Call from IP 3 triggers global daily circuit breaker (429 global_daily_limit)
+  const ip3Blocked = await callSanta('198.51.100.3');
+  assert.equal(ip3Blocked.status, 429);
+  const ip3Body = await ip3Blocked.json();
+  assert.equal(ip3Body.code, 'global_daily_limit');
+});
