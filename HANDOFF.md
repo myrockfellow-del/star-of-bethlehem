@@ -1,150 +1,66 @@
-# The Christmas Wishing Tree · 2026-12-15
+# HANDOFF.md — The Christmas Wishing Tree · Star of Bethlehem
 
-## 本輪入口
+## 1. 交接資訊 (Meta)
+- **目前階段**：V1 正式版已定案上線（3D 互動立體卡、共享許願樹、親友賀卡寄送與 LINE 分享皆已完成並清空測試資料）
+- **交接方向**：Antigravity → Gemini
+- **今日日期**：2026-12-21
+- **分支 / 最新提交**：`art/wishing-tree`（commit `71a1b09`，工作目錄 `c:\Projects\tree-review`）
+- **正式網址**：`https://star-of-bethlehem.star-of-bethlehem.workers.dev/?openExternalBrowser=1`
 
-[art/wishing-tree](https://github.com/myrockfellow-del/star-of-bethlehem/tree/art/wishing-tree) 包含實作，main 保留原站。請用獨立工作目錄驗收，保留 Antigravity 原有修改。**不要疊加舊 winter.patch 或 edge.patch**。它們與舊預覽圖僅留作歷史紀錄。後續請合併分支的程式差異。
+---
 
-```sh
-git fetch origin
-git worktree add --detach ../tree-review origin/art/wishing-tree
-cd ../tree-review
-npm ci
-node --test server/tree.test.mjs
-npm run typecheck
-npm run build
-node server/tree.mjs
-```
+## 2. 本階段已完成進度 (Done)
+- **3D 立體卡片與場景定案**：
+  - 紅絲絨燙金封面（含平面化微笑伯利恆之星、流暢閃爍彩燈與 3 顆金色漸亮星），點擊順暢展開成 3D 立體聖誕許願樹舞台（支援單指旋轉、雙指縮放、iPhone 直橫旋轉自動復原）。
+  - 場內常駐角色與物件：微笑絨毛聖誕樹與 8 芒伯利恆之星、Santa、麋鹿、溜冰雪人、CHARIS（耳機聽歌坐姿）、ELISA（每 10 秒從樹後盲區順向巡禮繞樹）、4 個繞樹跳動禮物盒、3 朵可點擊降雪雲朵、3 盞可開關暖光路燈、卡片內側 4 處小雪堆、以及右側原地可愛互動的紅色絨毛郵筒。
+  - 輕柔 Glory 光暈六角雪花與圓雪球（雪花與雪球大小一致，並含前景景深雪層）。
+- **核心互動功能**：
+  - **音樂盒與互動音效**：原生 Web Audio API 合成 6/8 拍原創音樂盒循環配樂＋點擊角色／雲朵／路燈／搖樹音效，右上角可靜音或重新闔卡。
+  - **三個小任務（Holiday Quests）**：點選麋鹿、雪人、CHARIS 集滿三顆星觸發全場慶祝星光與安可音樂。
+  - **共享許願樹（Wishes 0/10）**：雲端共享最新 10 筆願望，樹上掛飾採「兩段式點擊」（平時零遮擋，點第 1 下亮名 5 秒、點第 2 下開啟絲絨紅 `WISH CARD`，下方對應 5 款掛飾插圖）。
+  - **郵筒「寄送賀卡給朋友」**：絲絨紅／暖羊皮紙雙質感、固定伯利恆之星＋6 句英文聖誕聖經經句＋限字祝福語＋5 款角色隨機切換；支援「Cloudflare D1 互動短連結（一鍵 Share to LINE、動態 Open Graph 封面預覽與收件人拆信儀式）」與「1080×1350 高清 PNG 下載／原生分享」。
+- **技術棧與部署現況**：
+  - 前端：React 19 + TypeScript + Three.js / React Three Fiber + GSAP + Tailwind CSS v4 + Vite 7（已分包，全站英文 UI）。
+  - 後端與資料庫：Cloudflare Workers + Static Assets + Cloudflare D1（亞太區 `star-of-bethlehem-wishes`，含 `wishes`、`friend_cards`、`wish_reports`、`rate_limits` 四表，目前測試資料已清零）。
+  - 宣傳素材：LINE `1200×630` 動態 OG 縮圖已上線，FB 4 張實機圖組亦已備齊。
 
-使用 Node 24，開啟 http://127.0.0.1:8787/ 。開發時另開終端機執行 npm run dev，Vite 會把 /api/wishes 轉給 8787。使用兩個獨立瀏覽器測試同一網址。
+---
 
-## 第十二版交接給 Antigravity
+## 3. 尚未解決 / 已知限制 (Blockers & Constraints)
+- **安全性標頭鎖住麥克風（導入語音前必改）**：`public/_headers` 目前設定 `Permissions-Policy: camera=(), microphone=(), geolocation=()`，實作語音通話時必須放寬為 `microphone=(self)`，否則瀏覽器會直接阻擋 `getUserMedia`。
+- **iOS Safari 與通訊軟體內建瀏覽器限制**：
+  - iOS Safari 強制要求「使用者明確點擊手勢」才能解鎖 `AudioContext` 並請求麥克風權限；切換 App 或來電後 `AudioContext` 可能進入 `interrupted` 狀態需自動恢復。
+  - LINE / IG / FB 內建 WebView 普遍對 WebGL 效能降速且常封鎖麥克風／AudioWorklet，現行已透過 `?openExternalBrowser=1` 強制跳轉原生 Safari／Chrome，並以 `isInAppBrowser()` 自動降載特效，語音功能應在 WebView 環境提供清楚降級或外開引導。
+- **既有音樂盒與即時語音的音訊衝突**：卡片展開時 `soundEffects.ts` 會持續播放 Web Audio 音樂盒；語音通話啟動時必須將背景音樂自動壓低（ducking）或暫停，避免手機麥克風收音產生回音與誤觸發打斷（barge-in）。
+- **不可動到的核心視覺與架構原則**：
+  - **已定稿美術不可更動**：所有 3D 角色造型、材質（毛絨、膚色、瀏海）、動畫路徑、紅絲絨卡片與英文 UI 風格皆已由 Joshua 定案，任何視覺調整須先確認。
+  - **效能紅線**：行動端 3D 場景同時渲染高密度彩燈與毛絨；語音通話介面與波形回饋請維持輕量 2D DOM/SVG，不可增加額外 WebGL 後製通道；`frameloop` 在 Modal 開啟時會切為 `demand` 省電，若需邊通話邊讓 3D 角色做反應，須審慎控制觸發頻率。
+  - **金鑰安全**：Gemini Live API 金鑰嚴禁寫入前端打包檔，必須透過 Cloudflare Worker（Secrets）換發 Ephemeral Token 或由 Worker 代理 WebSocket。
 
-請從 art/wishing-tree 的最新版本建立獨立驗收目錄。第十一版音效和演出提交為 85e2ef6，之後是本次手機調整。main 僅更新交接文件。保留目前的 React Three Fiber 角色、雙層背景雪與繞樹動作。較舊的 GLB 替換清單僅供參考。本輪未部署。
+---
 
-- 使用 Wishing-Tree-Final.html 可離線體驗。十位署名是示範資料，重新整理即重置。正式整合請使用分支程式與 /api/wishes，切勿發布離線檔。
-- 輕觸封面或 Open the card 啟用 Web Audio。原創 6/8 拍音樂盒曲使用瀏覽器合成，16 小節循環。測試靜音、重新開卡、背景分頁及手機靜音模式。瀏覽器可能需要手勢才准播放。
-- 許願掛上約 2.48 秒時，金色粒子由掛環升向星頂。祝福卡的 Save card 在裝置上產生 1080 × 1350 PNG，僅含暱稱和祝福經文。檢查中文暱稱、長名字、iOS 下載與剪貼簿權限。
-- Little quests 的麋鹿、雪人及 CHARIS 可亂序點選。集滿三顆星會觸發星光、音樂與四位常駐角色回應。ELISA 仍需許願。開啟系統減少動態時略過粒子和大幅動作。
-- 手機版限制 DPR 至 1.35、陰影貼圖降為 1024、關閉後製多重採樣。窄螢幕減少毛絨層數和細毛。讀寫視窗開啟時改為按需繪製。首次就緒前顯示 Lighting the tree。
-- 正式上線前請在 iOS Safari、Android Chrome 實測鍵盤、橫直切換、單指轉動、雙指縮放、連點、音訊與幀率。主程式壓縮前約 1.58 MB，Vite 仍提示分包。建議接續量測載入、GPU 記憶體與低階機負載，再決定是否分拆攝影棚。
-- 確認正式資料庫持久化、兩台裝置同步、第十一張替換、濫用防護與管理刪除後，再安排上線。細節見下方「上線前」。
+## 4. 下一階段要開展的工作 (Next Action)
+- **接手工具**：Gemini
+- **明確任務目標**：依據目前場景設計即時語音通話情境，並產出 Google AI Studio 實戰測試單。
+- **建議產出重點**：
+  1. 定義通話角色人設與語氣（例如：與 **Santa**、**伯利恆之星** 或 **聖誕許願樹守護者** 即時雙向語音聊天／口述願望／聽聖誕祝福故事）。
+  2. 規劃 VUI 對話流程、開場白、中英文語系對應、打斷機制（barge-in）、靜音／掛斷與錯誤降級（無麥克風權限或處於 LINE WebView 時的引導）。
+  3. 規劃語音事件與現有 3D 場景的輕量互動連動（例如：說話時觸發 `santaWaveSignal`、`celebrateUntilRef` 星光、或語音轉成祝福卡草稿）。
+  4. 產出可直接貼進 **Google AI Studio（Live / Stream Realtime）** 驗證的 System Instruction、測試腳本、語音表現驗收指標與實戰測試單。
 
-## 本輪驗收紀錄
+---
 
-- 已通過 npm run typecheck、npm run build、node --test server/tree.test.mjs。建置有 gzip 約 474 KB 的主 JS 分包提醒。
-- Chromium 軟體 WebGL 以 390 × 844 觸控模擬開卡。AudioContext 進入 running 狀態，測試了靜音開關、未勾同意時阻擋、離線送件與祝福卡下載。已查看下載的 PNG。直式手機的輪播暱稱獨立顯示在上方。
-- 同一分頁切換至 900 × 638 和減少動態模式，點麋鹿、雪人、CHARIS 後出現 All three found。未用手機實測音量、效能或正式環境的多用戶同步。請避免把模擬結果當作實機幀率。
-
-## 驗收順序
-
-1. 紅金封面的彩燈分區閃爍。原始圖檔保留舊稿，英文版由封面 shader 隱去中文副標。展開後維持橢圓雪地和紅金書口，檢查背光、飄雪與伯利恆之星。網站文案全英文，訪客可用自己的語言寫願望。
-2. Make a wish 或郵筒開啟 TO SANTA，只有 FROM 與 MY WISH 兩個內容欄位。卡片下方須勾選公開告知才可送出。舊瀏覽器的私人願望不自動移轉。
-3. 讓 A 送件，B 看見同一顆吊飾並點開原文。平時每 7 秒同步，寫卡、讀卡與掛飾動畫時暫停。伺服器只保留最新十張，第十一張沿用最舊位置。Shake the tree 只搖樹。驗證斷線、空白、連續送件和兩個視窗同時送出。
-4. [Sisters.tsx](https://github.com/myrockfellow-del/star-of-bethlehem/blob/art/wishing-tree/src/components/scene/Sisters.tsx) 使用原創即時 3D 節點。CHARIS 黑衣、直劉海與單束金色挑染、紅繩 Hello Kitty 小包、大耳機、坐姿滑手機，點選顯示名字。ELISA 偏分薄劉海與深棕長髮，臉側柔順，只有肩膀附近的髮尾呈現自然大波浪、無袖白裙加雙層半透明薄紗、白鞋及 Gelatoni 斜背包。兩款小包依 Joshua 提供的照片建模。私人照片不進版控。
-5. 每次本人送出成功，ELISA 飛來提著對應掛飾。樹將目標轉向正面，她停一下，放手後飛走，祝福卡才開啟。另一段奔跑於同頁成功許願後解鎖，閒置 12–36 秒後隨機從左或右跑過，讀寫卡片或闔卡時取消。旁觀者只收到掛飾。減少動態模式略過這兩段表演。測試上下層及原本背向鏡頭的掛點。
-6. 展開卡片後選 Little quests，三題可亂序完成，重複點擊不重複計星。
-
-## 第十版繞樹散步
-
-- 本版以 TreeWalk.ts 的環形路線取代第九版折返路徑。Santa、雪人、麋鹿依序起步，共用一個 26 秒循環，約 20 秒移動。雪人半徑 2.06，另外兩位半徑 2.24。麋鹿起身再走，歸位後坐下，小禮物留在原地。CHARIS 保留坐姿，ELISA 保留許願後的兩組演出。
-- JellycatCharacters.tsx 每幀先更新共用計時，關卡重設，開啟讀寫視窗及 ELISA 掛飾時暫停。減少動態模式不繞行。後排路燈、禮物及相應陰影外移。以 0.01 秒為間隔檢查三條路線，角色中心最小間隔約 1.21 個場景單位。此為路徑採樣，仍需實機確認外套、手腳及鹿角。
-- Tree-Walk.html 是離線動作驗收版，可暫停或拖動繞樹時間軸。Christmas-Village.html 是完整離線流程。正式站不含時間軸。測試三個任務時留意角色暫時被樹遮住，待角色走回正面即可點選。
-
-## 第九版背景雪、角色走動與三個小任務
-
-- 雲朵不計入任務。麋鹿、雪人和 CHARIS 分別對應備用車燈、沒有腳的滑冰高手、放下手機三題。
-- 卡片內麋鹿每 14 秒起身往右側走一段再返回原位，禮物留在地面。Santa 每 13 秒在郵筒附近散步，揮手時停下。雪人沿前緣冰面滑行。系統減少動態開啟時維持原位。
-
-- PomPomSnowSystem.tsx 用單次 Points 繪製 2,400 片細小六角冰晶、670 片大雪及 100 片點雲時的短暫陣雪。大雪下落較快、左右飄幅較大。雪粒不參與點選，系統減少動態開啟時雪景靜止。
-- 展開卡片按 Little quests，提示留在底部。點麋鹿、雪人與 CHARIS，各有原本的角色反應和一句英文回應。三顆星全亮後可 Play again。關閉提示恢復原操作，保留當頁進度，重新整理重置。不需登入、計時或許願，也不寫入共用願望。
-- LittleQuests.tsx 集中管理英文線索與回應，透過 QuestTap 接收 3D 點擊。保留 ELISA 的許願解鎖條件。測試手機轉動視角、點擊、離開任務、重玩、開卡與關卡。注意低階裝置大雪消耗和細雪可辨性。
-- Christmas-Snow.html 為離線示範，未發布。
-
-## 第八版角色動態與互動
-
-- Sisters.tsx 的 CHARIS 平時聽歌滑手機，點選後顯示名字，抬頭側看再回到手機。ELISA 的奔跑是 4.25 秒，左右隨機，增加跟腳移動的陰影、雪粉、裙擺及小包擺動。原站仍須本人成功許願才會解鎖奔跑。
-- WishFlightStream.tsx 的掛環先取 hookGrip 手掌世界座標，轉換回卡片局部座標。手臂在 useFrame 優先序 -1 先更新。2.22–2.51 秒轉交樹枝，2.57 秒開始收手，2.97 秒開始離場，4.35 秒交回祝福卡。測試低幀率、左右外側、最高和最低掛點及第十一張替換。
-- Performance.ts 提供角色動作計時。Santa 抬手揮動，麋鹿轉頭踢腿並亮鼻尖，雪人起跳轉兩圈。請測試連點、系統減少動態偏好、關卡重開及平板橫直切換。
-- Motion-Studio.html 可單獨觸發動作，掛飾按鈕輪流展示十個掛點。Christmas-Motion.html 走完整離線許願流程。兩份僅供驗收，請勿部署。正式分支沒有示範願望或跳過解鎖的按鈕。
-
-## 第七版英文介面與聖誕信紙
-
-- App.tsx 和 index.css 控制開卡、音效、寫信、閱讀與搖樹操作。封面保留原有的彩色閃燈，原副標區域改成三顆金箔星。點封面、Open the card 或捲動皆能展開。手機最右側星光鍵可搖樹。
-- Letter.tsx 共用原生 dialog、冬夜木刻風 SVG 和雙線燙金邊框。WishComposerModal.tsx 保留 FROM 和 MY WISH，公開勾選預設關閉。ParchmentReaderModal.tsx 使用純文字與自動語向，保留換行。BlessingModal.tsx 在掛上吊飾後提供經文和複製操作。
-- 獨立預覽 Christmas-Post.html 的十份示範資料只存在分頁記憶體，重整即還原。請勿將預覽當成正式網站。分支仍使用 /api/wishes 和既有 SQLite 公開樹，沒有寫入測試願望。
-- 實機檢查 iOS Safari / Android Chrome 螢幕鍵盤、關閉後焦點與視角、長願望捲動、剪貼簿拒絕權限時的提示和低幀率動畫。減少動態系統設定會略過飛行。正式部署前使用兩個獨立瀏覽器確認同步。
-
-## 第六版許願吊飾與道具
-
-- palette.ts 的十個掛點以 1、2、3、4 四排沿正面排列。保留 slotIndex 與伺服器順序，既有願望不用遷移。ELISA 和樹共用此座標表。
-- Keepsakes.tsx 建立星星、聖誕襪、禮物、薑餅人與糖果杖。每款合併為單一幾何並快取，飛行和靜置共用同一造型。SceneProps.tsx 共用蝴蝶結、冬青與信封。
-- 本機已通過型別檢查、建置與 SQLite 公開願望測試。桌面 920 × 621 測試暫停畫面後，點選十個示範吊飾皆對應到正確卡片。預覽的十張卡只供美術檢查，正式站不填入範例資料。
-- 實機請確認左右最外側掛點、縮放後點選、低幀率飛行對位及第十一張替換。手機直式先測預設距離，再測雙指放大。正式站保留公開告知和送出流程。
-
-## 第五版場景打光
-
-沿用第四版人物及橢圓雪地。卡片保留紅色書口、金線、冰場和拱窗。這輪調整暖色主光、冷色輪廓光、毛絨受光、路燈與星芒，並分開控制樹燈的燈芯和外暈。兩姊妹的髮型和材質不變。
-
-- WinterLight.tsx 以共用漸淡貼圖製作接觸陰影，冰面彩色反光為單次 instanced draw 的藝術化近似。沒有使用即時鏡面反射。固定角色與道具的陰影依照目前站位設定，調整位置時要同步更新 contacts。滑冰雪人的陰影跟著角色移動。
-- 檢查四盞路燈是否能各自開關，關燈後確認光暈及雪地光照一起消失。留意白鬍子、白裙、樹冠深綠與紅金書口的細節。
-- ELISA 進場後 1.2 秒，樹開始轉向指定掛點。約 2.14 秒完成轉向，2.45 秒手抵達掛點。檢查第 7、10 個外側位置，特別留意較低幀率時的對位。
-- 獨立美術預覽提供 Deliver a wish、Snow run、Shake the tree。它只用示範願望，不連接公開資料庫。正式分支沿用原有許願解鎖流程。手機直式為瀏覽器模擬，實機幀率、觸控、轉場與低階裝置負載仍要驗收。
-
-## 第四版材質驗收
-
-保留第三版兩姊妹的造型。分支內 src/components/scene/Textiles.tsx 提供共用布料貼圖與表面絨毛，Sisters.tsx 和 PlushFurMesh.tsx 共用。五位角色使用同一個 SafetyBeadEye。貼圖由程式生成，額外纖維會隨畫面尺寸和鏡頭距離降低繪製量。服裝、薄紗、頭髮與配件分材質處理。
-
-請以中文交接、全英文網站為準。驗收時對照五人同框及姊妹近照，特別看白鬍子與雪地的層次、ELISA 薄紗透光與跑動時的排序、CHARIS 黑衣羅紋及金色挑染。測試手機的 FPS、記憶體、點擊命中與反覆召喚 ELISA。攝影棚的五人同框為材質比對，角色站位及相對尺寸另為審稿調整。正式卡片保留原有站位與出場條件。日後替換 GLB 請沿用相同材質設定。
-
-## 上線前
-
-目前為驗收分支，未部署。server/tree.mjs 用 Node 內建 SQLite 儲存，預設 wishes.sqlite。正式環境需單一常駐服務和持久磁碟，以 WISH_DB 指向 dist 外的檔案，HOST 和 PORT 控制監聽。純靜態託管或無持久磁碟的函式環境需另接共享資料庫。公開前安排 HTTPS、送件限流、檢舉及管理刪除機制。不要把測試資料庫提交到 Git。
-
-請回傳桌機與手機直式錄影，檢查燈光過曝、遮擋、髮尾與椅背穿模、手與掛繩的位置、幀率及觸控。現有三位角色仍使用原站即時模型，以下 GLB 替換工作獨立進行。
-
-## 歷史附錄：早期 GLB 替換構想（非本次交接任務）
-
-同步包含上述提交的版本，保留本機未提交的修改。在 `/?studio=1` 載入三個 GLB，先交一張三隻角色同框的瀏覽器截圖。請註明畫面尺寸、瀏覽器與尚未還原的細節，方便 Joshua 判斷下一輪要調整模型、材質或燈光。
-
-![Jolly 造型基準，Blender 離線渲染](docs/jolly/REFERENCE.png)
-
-## 造型基準
-
-Joshua 最後一次提供的實物照與指示優先。**圓胖身體、亮黑豆豆眼是共同特徵，手腳可短而厚。** 早期的細長四肢版本已被取代。
-
-| 角色 | 畫面上要看見 | 接回主場景時要保留 |
-| --- | --- | --- |
-| Santa | 帽沿下露出雙眼，蓬鬆白鬍子從兩頰垂到胸前，圓肚、短靴 | 點擊與寄信都能揮手，帽球跟著晃 |
-| 麋鹿 | 小頭微歪，淺駝色胖身、米色鹿角、紅鼻、黑絨蹄 | 點擊時紅鼻發光，笑線維持深色，鹿角與腳輕擺 |
-| 雪人 | 白色一體雪糰、黑領結、樹枝手，無帽、無圍巾 | 繞樹滑行、點擊自轉與鈴聲 |
-
-## 資產與技術入口
-
-- [ART_SPEC.md 第 5 節](ART_SPEC.md) 記錄新版造型，其下舊版段落供核對互動。
-- [模型目錄](public/models/jolly/) 提供 Santa、Reindeer、Snowman。已在 Blender 重新匯入，尚未驗證 Three.js 畫面。
-- [INTEGRATION.md](docs/jolly/INTEGRATION.md) 列出座標、節點、關節與重建指令。[MATERIAL_SPEC.md](docs/jolly/MATERIAL_SPEC.md) 列出色彩和毛絨處理。
-- [build.py](docs/jolly/build.py) 可重建完整 Blender 場景，[export.py](docs/jolly/export.py) 可重新輸出 GLB。首次接入直接使用現成 GLB 即可。
-
-**最容易遺漏的兩件事**  
-GLB 已移除逐根毛絲，請用 [PlushFurMesh](src/components/scene/PlushFurMesh.tsx) 補回鬍子與毛絨輪廓，保留豆豆眼高光。模型沒有骨架，手臂、帽球和鹿角需要各自的旋轉中心。
-
-## 整合與驗收清單
-
-- [ ] 在 [JellycatCharacterDrafts.tsx](src/components/scene/JellycatCharacterDrafts.tsx) 保留原有 props 和事件，替換視覺節點。確認攝影棚與主場景使用相同模型。
-- [ ] 在 [JellycatCharacters.tsx](src/components/scene/JellycatCharacters.tsx) 調整站位。驗收 Santa 和麋鹿行走時的鞋底、陰影與道具間距，確認雪人在冰場前緣的點選範圍。
-- [ ] 測試闔卡、半開、全開與反向捲動。闔卡時四肢完整收起，展開後樹與伯利恆之星仍為主視覺。
-- [ ] 執行 `npm run typecheck`、`npm run build`，記錄結果。用 `npm run dev` 檢查桌機與手機直式，區分實機與模擬測試。
-- [ ] 提供預覽與差異清單給 Joshua。此輪以驗收為止，正式部署另行安排。
-
-390 × 844 直式模擬可見完整書口及星頂，但上下留白較多，請用實機確認角色尺寸與吊飾點選範圍。
-
-## 下一次交接請更新此表
-
-| 項目 | Antigravity 回填 |
-| --- | --- |
-| 分支、提交與修改檔案 | 待填 |
-| 攝影棚、桌機全景、手機直式截圖 | 待填 |
-| 型別檢查、建置與互動測試 | 待測 |
-| 裝置、瀏覽器、FPS 與 draw calls | 待測 |
-| 與參考圖的差異、原因及下一步 | 待填 |
-| Joshua 驗收意見 | 待驗收 |
+## 5. 關鍵參考檔案 / 掛載點 (Pointers)
+- **核心程式與設定檔**：
+  - `src/App.tsx`：主狀態機、開闔卡動畫、音訊控制、Modal 與 3D 互動信號中樞。
+  - `src/utils/soundEffects.ts`：Web Audio 音樂盒與互動音效引擎（語音通話時的 ducking／靜音整合點）。
+  - `src/utils/deviceTier.ts` & `src/main.tsx`：LINE／社群內建瀏覽器偵測與 `?openExternalBrowser=1` 自動外開機制。
+  - `src/components/scene/ChristmasScene.tsx` & `src/components/scene/Performance.ts`：3D 場景容器、鏡頭與角色動作演出信號（可接語音觸發角色揮手／慶祝）。
+  - `src/components/ui/FriendCardModal.tsx` & `src/components/ui/LittleQuests.tsx`：現有互動卡片與底部輕量浮層 UI 範式。
+  - `worker/index.ts` & `wrangler.jsonc`：Cloudflare Workers API 與後端入口（未來放置 Gemini Live Ephemeral Token 簽發或 WebSocket 代理）。
+  - `public/_headers`：HTTP 安全標頭（含須調整的 `Permissions-Policy: microphone=()`）。
+- **最適合新增「語音通話按鈕」且不破壞畫面的 2 個 UI 掛載點**：
+  1. **首選掛載點 — 右上角功能圓鈕列（`src/App.tsx` `<header className="village-head">`）**：
+     卡片展開後右側已有「闔上卡片 (`RotateCcw`)」與「靜音 (`Volume2`)」兩顆 44×44 圓鈕；在左側緊鄰新增一顆同風格「語音通話圓鈕（麥克風／通話圖示＋通話中柔金光暈）」，完全不遮擋 3D 聖誕樹與角色，直式／橫式手機皆不擠壓空間。
+  2. **次選掛載點 — 底部工具列上方浮動膠囊區（`src/App.tsx` `<div className="village-menu">` 內、`quests.panel` 與 `recipient-reopen` 同區）**：
+     位於底部三鍵操作列（`Send a wish card` / `Wishes` / `Shake the tree`）正上方，可放一顆精緻膠囊鈕（例如 `🎙 Talk to Santa`），通話啟動後原地展開精簡的聲波／字幕／掛斷控制條，完全不壓縮手機窄螢幕的底部三鍵寬度。
