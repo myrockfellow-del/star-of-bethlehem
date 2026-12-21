@@ -785,15 +785,31 @@ export default {
       }
 
       const fallbackWish = userTranscript.slice(0, 200);
+      const fallbackExtract = () => {
+        const nameMatch =
+          /(?:我是|我叫|叫我)\s*([A-Za-z0-9_\u4e00-\u9fff]{1,16})/i.exec(userTranscript) ||
+          /(?:my name is|i am|i'm|this is)\s+([A-Za-z][A-Za-z0-9_-]{0,18})/i.exec(userTranscript);
+        const author = nameMatch?.[1]?.trim().slice(0, 24) || '';
+        const cleanedWish = userTranscript
+          .replace(/^(?:哈囉|嗨|你好|聖誕老公公|聖誕老人|hi|hello|hey)(?:\s*santa)?[\s,，。！!]*/gi, '')
+          .trim()
+          .slice(0, 200);
+        return {
+          hasWish: true,
+          author,
+          wish: cleanedWish || fallbackWish,
+        };
+      };
+
       const apiKey = env.GEMINI_API_KEY?.trim();
       if (!apiKey) {
-        return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
+        return jsonResponse(200, fallbackExtract());
       }
 
       const extractIpHash = await sha256Hex(`santa-extract:${getClientIp(request)}`);
       const extractLimit = await checkRateLimit(env.WISH_DB, extractIpHash, 10, 600_000);
       if (!extractLimit.allowed) {
-        return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
+        return jsonResponse(200, fallbackExtract());
       }
 
       try {
@@ -822,20 +838,20 @@ ${modelTranscript}`;
               generationConfig: {
                 responseMimeType: 'application/json',
                 temperature: 0.2,
-                thinkingConfig: { thinkingBudget: 0 },
               },
             }),
           }
         );
 
         if (!flashRes.ok) {
-          return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
+          return jsonResponse(200, fallbackExtract());
         }
 
         const data = (await flashRes.json()) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         };
-        const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        const rawJson = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
         const parsed = JSON.parse(rawJson) as {
           hasWish?: boolean;
           author?: unknown;
@@ -849,7 +865,7 @@ ${modelTranscript}`;
           wish: wish || fallbackWish,
         });
       } catch {
-        return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
+        return jsonResponse(200, fallbackExtract());
       }
     }
 
