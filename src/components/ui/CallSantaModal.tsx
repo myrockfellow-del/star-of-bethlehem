@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, PenLine, PhoneCall, PhoneOff, Radio, Snowflake } from 'lucide-react';
+import { Mic, MicOff, PenLine, PhoneCall, PhoneOff, Radio, Snowflake, Sparkles } from 'lucide-react';
 import {
   SantaHotlineController,
+  type CapturedSantaWish,
   type SantaCallState,
   type SantaEndReason,
 } from '../../services/santaCallService';
@@ -28,12 +29,12 @@ function AnimatedSantaAvatar({
   const isConnecting = state === 'connecting';
   const isListening = state === 'listening';
   const isSpeaking = state === 'speaking';
+  // Keep reactive ring strictly bounded (<= 1.16) so it never clips or bursts outside the card!
   const ringScale = isListening
-    ? 1 + Math.min(0.42, micLevel * 0.55)
+    ? 1 + Math.min(0.16, micLevel * 0.24)
     : isSpeaking
-      ? 1.08 + Math.min(0.32, santaLevel * 0.45)
+      ? 1.04 + Math.min(0.12, santaLevel * 0.2)
       : 1;
-  const mouthOpen = isSpeaking ? 4.5 + Math.min(6.5, santaLevel * 12) : 0;
 
   return (
     <div
@@ -41,92 +42,26 @@ function AnimatedSantaAvatar({
       style={
         {
           '--mic-scale': String(ringScale),
-          '--santa-glow': String(isSpeaking ? 0.55 + Math.min(0.45, santaLevel * 0.7) : 0.28),
+          '--santa-glow': String(isSpeaking ? 0.55 + Math.min(0.42, santaLevel * 0.65) : 0.26),
         } as React.CSSProperties
       }
       aria-hidden="true"
     >
-      {/* Dynamic outer reactive soundwave / halo rings */}
+      {/* Dynamic outer reactive soundwave / halo rings cleanly contained inside stage */}
       <span className="santa-ring santa-ring--outer" />
       <span className="santa-ring santa-ring--inner" />
 
-      {/* Cozy Plush Santa Portrait SVG */}
+      {/* Real 3D Scene SphericalMochiSanta Portrait Medallion (zero overflow, crisp gold rim) */}
       <div className="santa-portrait-shell">
-        <svg viewBox="0 0 120 120" className="santa-portrait-svg" fill="none">
-          {/* Warm winter night medallion backdrop */}
-          <defs>
-            <radialGradient id="santaMedallionBg" cx="50%" cy="38%" r="62%">
-              <stop offset="0%" stopColor="#263B6B" />
-              <stop offset="100%" stopColor="#0D1630" />
-            </radialGradient>
-          </defs>
-          <circle cx="60" cy="60" r="56" fill="url(#santaMedallionBg)" stroke="#E8C67A" strokeWidth="2.5" />
-          {/* Tiny stars behind Santa */}
-          <circle cx="24" cy="30" r="1.8" fill="#FFE69E" opacity="0.85" />
-          <circle cx="96" cy="34" r="1.5" fill="#FFE69E" opacity="0.75" />
-          <circle cx="88" cy="22" r="2.2" fill="#FFF4CC" opacity="0.9" />
-
-          {/* Animated Santa Head & Shoulders Group */}
-          <g className="santa-head-group">
-            {/* Plush red coat shoulders */}
-            <path d="M22 108 C24 84, 96 84, 98 108 Z" fill="#B11B33" />
-            <rect x="55" y="88" width="10" height="20" rx="3" fill="#FFF8EC" />
-
-            {/* Red Santa Hat */}
-            <path d="M28 50 Q58 8 92 42 Q97 50 86 52 L32 52 Z" fill="#B81C35" />
-            {/* Fluffy white hat pom-pom */}
-            <circle cx="95" cy="48" r="8.5" fill="#FFF9EE" />
-            {/* Fluffy white hat brim */}
-            <rect x="28" y="45" width="64" height="12" rx="6" fill="#FFF9EE" />
-
-            {/* Warm rosy plush face */}
-            <ellipse cx="60" cy="62" rx="22" ry="15" fill="#FFE8D6" />
-
-            {/* Rosy cheeks */}
-            <ellipse cx="44" cy="65" rx="4.5" ry="2.6" fill="#F4949D" fillOpacity="0.68" />
-            <ellipse cx="76" cy="65" rx="4.5" ry="2.6" fill="#F4949D" fillOpacity="0.68" />
-
-            {/* Glossy Jellycat safety eyes + catchlights */}
-            <circle cx="51" cy="60" r="3.2" fill="#14101A" />
-            <circle cx="50" cy="59" r="1.1" fill="#FFFFFF" />
-            <circle cx="69" cy="60" r="3.2" fill="#14101A" />
-            <circle cx="68" cy="59" r="1.1" fill="#FFFFFF" />
-
-            {/* Fluffy Beard + Animated Mouth Group */}
-            <g className="santa-beard-group">
-              <path
-                d="M33 66 Q60 104 87 66 Q73 74 60 70 Q47 74 33 66 Z"
-                fill="#FFF9EE"
-              />
-              {/* Round nose */}
-              <ellipse cx="60" cy="64.5" rx="4.8" ry="3.4" fill="#F3A68A" />
-              {/* Mustache puffs */}
-              <ellipse cx="52.5" cy="70" rx="8.5" ry="4.2" fill="#FFFFFF" />
-              <ellipse cx="67.5" cy="70" rx="8.5" ry="4.2" fill="#FFFFFF" />
-              {/* Smile or speaking mouth */}
-              {isSpeaking ? (
-                <ellipse
-                  cx="60"
-                  cy="75.5"
-                  rx="5.4"
-                  ry={Math.max(2.6, mouthOpen * 0.55)}
-                  fill="#7A1828"
-                />
-              ) : (
-                <path
-                  d="M55 74.5 Q60 78.2 65 74.5"
-                  stroke="#5E232C"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  fill="none"
-                />
-              )}
-            </g>
-          </g>
-        </svg>
+        <img
+          src={`${import.meta.env.BASE_URL}santa-avatar.jpg`}
+          alt="3D Plush Santa Claus"
+          className="santa-portrait-img"
+          draggable={false}
+        />
       </div>
 
-      {/* Status pill indicator */}
+      {/* Live status indicator dot */}
       {isConnecting && <span className="santa-badge-dot santa-badge-dot--dial" />}
       {isListening && <span className="santa-badge-dot santa-badge-dot--live" />}
       {isSpeaking && <span className="santa-badge-dot santa-badge-dot--speak" />}
@@ -138,25 +73,31 @@ export function CallSantaModal({
   onClose,
   onBack,
   onSwitchToWrite,
+  onOpenWishCard,
 }: {
   onClose: () => void;
   onBack: () => void;
   onSwitchToWrite: () => void;
+  onOpenWishCard: (draft: { author: string; message: string } | null) => void;
 }) {
   const controllerRef = useRef<SantaHotlineController | null>(null);
+  const autoOpenedRef = useRef(false);
   const [callState, setCallState] = useState<SantaCallState>('connecting');
   const [remainingSec, setRemainingSec] = useState(60);
   const [farewellWindow, setFarewellWindow] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [santaLevel, setSantaLevel] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [capturedWish, setCapturedWish] = useState<CapturedSantaWish | null>(null);
   const [endReason, setEndReason] = useState<SantaEndReason | null>(null);
   const [errorInfo, setErrorInfo] = useState<{ code: string; message: string } | null>(null);
   const [inAppWarn] = useState(() => isInAppBrowser());
 
   const startCall = () => {
+    autoOpenedRef.current = false;
     setErrorInfo(null);
     setEndReason(null);
+    setCapturedWish(null);
     setMuted(false);
     setRemainingSec(60);
     setFarewellWindow(false);
@@ -177,10 +118,24 @@ export function CallSantaModal({
         setMicLevel(mic);
         setSantaLevel(santa);
       },
-      onEnded: (reason) => {
+      onWishCaptured: (draft) => {
+        setCapturedWish(draft);
+        soundFX.playChime(5);
+      },
+      onEnded: (reason, finalWish) => {
         setEndReason(reason);
         setMicLevel(0);
         setSantaLevel(0);
+        if (finalWish) {
+          setCapturedWish(finalWish);
+          if (!autoOpenedRef.current) {
+            autoOpenedRef.current = true;
+            // Seamlessly hand off to the pre-filled Velvet Wish Card so ELISA can hang it on the 3D tree!
+            window.setTimeout(() => {
+              onOpenWishCard({ author: finalWish.author, message: finalWish.wish });
+            }, 360);
+          }
+        }
       },
       onError: (code, message) => {
         setErrorInfo({ code, message });
@@ -190,7 +145,6 @@ export function CallSantaModal({
     void ctrl.start();
   };
 
-  // Duck background music box during the entire lifetime of the phone modal & auto-dial on entry
   useEffect(() => {
     soundFX.setCallActive(true);
     if (!inAppWarn) {
@@ -210,21 +164,24 @@ export function CallSantaModal({
   }, []);
 
   const handleHangUp = async () => {
-    soundFX.playChime(0);
-    await controllerRef.current?.end('user');
+    soundFX.playChime(capturedWish ? 5 : 0);
+    await controllerRef.current?.end(capturedWish ? 'wish_saved' : 'user');
   };
 
   const handleClose = () => {
+    autoOpenedRef.current = true;
     void controllerRef.current?.end('user');
     onClose();
   };
 
   const handleBack = () => {
+    autoOpenedRef.current = true;
     void controllerRef.current?.end('user');
     onBack();
   };
 
   const handleSwitchWrite = () => {
+    autoOpenedRef.current = true;
     void controllerRef.current?.end('user');
     onSwitchToWrite();
   };
@@ -246,13 +203,15 @@ export function CallSantaModal({
         : callState === 'listening'
           ? muted
             ? 'Microphone muted'
-            : 'Listening — share your wish!'
+            : 'Listening — tell Santa your wish!'
           : callState === 'busy'
             ? 'North Pole Hotline Busy'
             : callState === 'ended'
-              ? endReason === 'timeout'
-                ? 'Signal lost in the snowstorm!'
-                : 'Call ended · Merry Christmas!'
+              ? capturedWish
+                ? 'Preparing your Wish Card…'
+                : endReason === 'timeout'
+                  ? 'Signal lost in the snowstorm!'
+                  : 'Call ended · Merry Christmas!'
               : callState === 'error'
                 ? 'Unable to connect'
                 : 'North Pole Hotline Ready';
@@ -269,7 +228,6 @@ export function CallSantaModal({
         <p className="fc-eyebrow">NORTH POLE HOTLINE</p>
         <h2 className="santa-call-title">Santa Claus</h2>
 
-        {/* Live Signal & Countdown Header */}
         {(isLive || isConnecting) && (
           <div className={`santa-timer-pill ${farewellWindow ? 'is-urgent' : ''}`}>
             <Radio size={14} />
@@ -277,15 +235,22 @@ export function CallSantaModal({
           </div>
         )}
 
-        {/* Animated Plush Santa Avatar */}
         <AnimatedSantaAvatar state={callState} micLevel={micLevel} santaLevel={santaLevel} />
 
         <p className="santa-call-status" role="status" aria-live="polite">
           {statusText}
         </p>
 
+        {/* Live notification when Santa captures the caller's spoken wish! */}
+        {capturedWish && (isLive || isConnecting) && (
+          <div className="santa-captured-pill">
+            <Sparkles size={14} />
+            <span>Santa wrote down your wish! Wrapping up to hang it on the tree…</span>
+          </div>
+        )}
+
         {/* Humorous Blizzard Air-Traffic-Jam Signal Banner during live/dialing call */}
-        {(isLive || isConnecting) && (
+        {(isLive || isConnecting) && !capturedWish && (
           <div className={`santa-storm-banner ${farewellWindow ? 'is-urgent' : ''}`}>
             <Snowflake size={15} />
             <span>
@@ -334,20 +299,24 @@ export function CallSantaModal({
           </div>
         )}
 
-        {/* Call Ended Wrap-Up */}
-        {callState === 'ended' && (
+        {/* Call Ended Wrap-Up (when caller hung up before sharing a wish) */}
+        {callState === 'ended' && !capturedWish && (
           <div className="santa-fallback-box">
             <p>
               {endReason === 'timeout'
-                ? 'The North Pole blizzard cut our 60-second line! Ho ho ho — would you like to send a keepsake wish card too?'
-                : 'Ho ho ho! Thank you for ringing the North Pole. Would you like to send a keepsake wish card to a friend?'}
+                ? 'The North Pole blizzard cut our 60-second line! Ready to write your wish and hang it on the Christmas tree?'
+                : 'Ho ho ho! Ready to turn your wish into a velvet card and hang it on the Christmas tree?'}
             </p>
             <div className="santa-fallback-actions">
-              <button type="button" className="seal" onClick={handleSwitchWrite}>
-                <PenLine size={17} /> Write a Wish Card
+              <button
+                type="button"
+                className="seal"
+                onClick={() => onOpenWishCard(null)}
+              >
+                <Sparkles size={17} /> Hang My Wish on the Tree
               </button>
-              <button type="button" className="fc-btn fc-btn--wide" onClick={handleClose}>
-                Back to the Tree
+              <button type="button" className="fc-btn fc-btn--wide" onClick={handleSwitchWrite}>
+                <PenLine size={15} /> Send a Postcard to a Friend
               </button>
             </div>
           </div>
@@ -371,10 +340,10 @@ export function CallSantaModal({
               type="button"
               className="santa-ctrl-btn santa-ctrl-btn--hangup"
               onClick={() => void handleHangUp()}
-              aria-label="End call"
+              aria-label={capturedWish ? 'Finish and hang wish' : 'End call'}
             >
               <PhoneOff size={22} />
-              <span>End Call</span>
+              <span>{capturedWish ? 'Hang Wish' : 'End Call'}</span>
             </button>
           </div>
         )}

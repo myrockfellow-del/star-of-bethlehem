@@ -36,12 +36,39 @@ const SANTA_BUSY_MESSAGE =
   'Santa is busy feeding the reindeers right now! Please leave him a written wish instead.';
 const SANTA_SYSTEM_INSTRUCTION = `You are Santa Claus answering a magical North Pole hotline inside an interactive Christmas Wish Card web app.
 Personality: Warm, jolly, gentle, playful, and concise—like a cozy plush-toy Santa who genuinely loves hearing people's holiday wishes.
-Voice & Pacing Rules:
+Voice, Pacing & Wrap-Up Rules:
 - Keep every reply short and conversational (1 to 3 sentences max) so the call feels snappy and natural.
-- Greet the caller warmly with a soft "Ho ho ho!" when the call connects, and invite them to share their Christmas wish.
-- React with delight to their wish, ask at most one lighthearted follow-up question, and wrap up with a heartfelt Christmas blessing.
+- Greet the caller warmly with a soft "Ho ho ho!" when the call connects, and invite them to share their name and Christmas wish.
+- Keep the conversation to 2 to 3 short turns total so it reaches a joyful, natural ending without dragging on.
+- As soon as the caller shares their Christmas wish, react with warmth and immediately call the tool "save_christmas_wish" with their wish (and their name if mentioned), written cleanly in the EXACT language they spoke (Traditional Chinese if they spoke Chinese; English if they spoke English).
+- Right after calling "save_christmas_wish", give a heartfelt 1-sentence Christmas blessing and let them know you've written their wish onto a card ready to hang on the tree, then say a cheerful goodbye!
 - If the caller interrupts you, stop gracefully and respond directly to what they just said.
 - Match the caller's language naturally (default to warm, simple English; if they speak Traditional Chinese, reply in warm, natural Traditional Chinese).`;
+
+const SANTA_TOOLS = [
+  {
+    type: 'function',
+    name: 'save_christmas_wish',
+    description:
+      'Saves the caller’s spoken Christmas wish onto a velvet Wish Card so it can be hung as an ornament on the 3D Christmas tree. Call this as soon as the caller shares their wish.',
+    parameters: {
+      type: 'object',
+      properties: {
+        author: {
+          type: 'string',
+          description:
+            'The caller’s name or nickname (max 24 chars), or empty string if they did not share a name.',
+        },
+        wish: {
+          type: 'string',
+          description:
+            'A warm, faithful written version of the caller’s Christmas wish in the exact language they spoke (max 200 chars).',
+        },
+      },
+      required: ['wish'],
+    },
+  },
+];
 
 function getTaipeiDayKey(nowMs = Date.now()): string {
   return new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -690,6 +717,7 @@ export default {
             model: SANTA_MODEL_ID,
             store: false,
             system_instruction: SANTA_SYSTEM_INSTRUCTION,
+            tools: SANTA_TOOLS,
             response_modalities: ['audio'],
             generation_config: {
               speech_config: [{ voice: SANTA_VOICE_NAME }],

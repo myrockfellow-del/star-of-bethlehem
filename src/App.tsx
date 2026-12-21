@@ -51,6 +51,12 @@ export function App() {
   );
   const [selectedWishId, setSelectedWishId] = useState<string | null>(null);
   const [wishComposerOpen, setWishComposerOpen] = useState(false);
+  const [santaWishDraft, setSantaWishDraft] = useState<{
+    author: string;
+    message: string;
+    fromCall: boolean;
+    nonce: number;
+  } | null>(null);
   const [wishEntryOpen, setWishEntryOpen] = useState(false);
   const [santaCallOpen, setSantaCallOpen] = useState(false);
   const [activeFlight, setActiveFlight] = useState<FlightEvent | null>(null);
@@ -300,6 +306,7 @@ export function App() {
     setOffline(false);
     setWishes(result.allWishes);
     setWishComposerOpen(false);
+    setSantaWishDraft(null);
 
     // Trigger Mailbox chomp + Santa happy wave, then after the letter closes cleanly (320ms),
     // launch ELISA flying in with the glowing ornament so the ritual is crystal clear!
@@ -436,14 +443,42 @@ export function App() {
       </div>}
 
       {/* ===== 2D MODALS ===== */}
-      {(wishComposerOpen || selectedWish) && <WishCard wish={selectedWish} count={wishes.length} index={wishes.findIndex(w=>w.id===selectedWishId)}
-        onClose={() => {setWishComposerOpen(false); setSelectedWishId(null)}}
-        onSubmit={handleCreateWish}
-        step={dir => {
-          soundFX.playPage();
-          const index = wishes.findIndex(w => w.id === selectedWishId);
-          setSelectedWishId(wishes[(index+dir+wishes.length)%wishes.length].id);
-        }}/>}
+      {(wishComposerOpen || selectedWish) && (
+        <WishCard
+          key={selectedWish ? selectedWish.id : `compose-${santaWishDraft?.nonce ?? 0}`}
+          wish={selectedWish}
+          initialDraft={
+            selectedWish
+              ? null
+              : santaWishDraft
+                ? { author: santaWishDraft.author, message: santaWishDraft.message }
+                : null
+          }
+          fromSantaCall={!selectedWish && Boolean(santaWishDraft?.fromCall)}
+          count={wishes.length}
+          index={wishes.findIndex((w) => w.id === selectedWishId)}
+          onClose={() => {
+            setWishComposerOpen(false);
+            setSelectedWishId(null);
+            setSantaWishDraft(null);
+          }}
+          onBack={
+            !selectedWish
+              ? () => {
+                  setWishComposerOpen(false);
+                  setSantaWishDraft(null);
+                  setWishEntryOpen(true);
+                }
+              : undefined
+          }
+          onSubmit={handleCreateWish}
+          step={(dir) => {
+            soundFX.playPage();
+            const index = wishes.findIndex((w) => w.id === selectedWishId);
+            setSelectedWishId(wishes[(index + dir + wishes.length) % wishes.length].id);
+          }}
+        />
+      )}
 
       {wishEntryOpen && (
         <WishEntryModal
@@ -470,6 +505,17 @@ export function App() {
           onSwitchToWrite={() => {
             setSantaCallOpen(false);
             openFriendCardComposer();
+          }}
+          onOpenWishCard={(draft) => {
+            setSantaCallOpen(false);
+            setSelectedWishId(null);
+            setSantaWishDraft({
+              author: draft?.author ?? '',
+              message: draft?.message ?? '',
+              fromCall: Boolean(draft?.message),
+              nonce: Date.now(),
+            });
+            setWishComposerOpen(true);
           }}
         />
       )}

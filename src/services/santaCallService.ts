@@ -7,13 +7,19 @@ export type SantaCallState =
   | 'ended'
   | 'error';
 
-export type SantaEndReason = 'user' | 'timeout' | 'remote';
+export type SantaEndReason = 'user' | 'timeout' | 'remote' | 'wish_saved';
+
+export interface CapturedSantaWish {
+  author: string;
+  wish: string;
+}
 
 export interface SantaCallCallbacks {
   onStateChange: (state: SantaCallState) => void;
   onCountdown: (remainingSec: number, isFarewellWindow: boolean) => void;
   onLevels: (micLevel: number, santaLevel: number) => void;
-  onEnded: (reason: SantaEndReason) => void;
+  onWishCaptured: (draft: CapturedSantaWish) => void;
+  onEnded: (reason: SantaEndReason, capturedWish: CapturedSantaWish | null) => void;
   onError: (code: string, message: string) => void;
 }
 
@@ -54,9 +60,13 @@ export class SantaHotlineController {
   private remoteAttachedStream: MediaStream | null = null;
   private rafId: number | null = null;
   private timerId: number | null = null;
+  private wrapUpTimerId: number | null = null;
   private muted = false;
   private closed = false;
   private lastSantaVoiceAt = 0;
+  private wishCaptured: CapturedSantaWish | null = null;
+  private wishCapturedAt = 0;
+  private santaSpokeAfterWish = false;
   private currentState: SantaCallState = 'idle';
   private transport: {
     setAudioEnabled: (enabled: boolean) => boolean;
@@ -64,7 +74,7 @@ export class SantaHotlineController {
     remoteMediaStream?: MediaStream;
   } | null = null;
   private connection: {
-    send: (input: string) => Promise<void>;
+    send: (input: string | Record<string, unknown>) => Promise<void>;
     cancel: () => Promise<void>;
     detach: () => void;
     receive: () => AsyncGenerator<unknown>;
@@ -217,7 +227,7 @@ export class SantaHotlineController {
       // Nudge Santa to open warmly with a soft "Ho ho ho!" immediately upon pickup
       void this.connection
         ?.send(
-          'The caller just connected to the North Pole Hotline! Greet them warmly right away with a soft "Ho ho ho!" and invite them to share their Christmas wish.'
+          'The caller just connected to the North Pole Hotline! Greet them warmly right away with a soft "Ho ho ho!" and invite them to share their name and Christmas wish.'
         )
         .catch(() => {});
     } catch {
@@ -246,7 +256,7 @@ export class SantaHotlineController {
     this.closed = true;
     await this.cleanupAll();
     this.setState('ended');
-    this.callbacks.onEnded(reason);
+    this.callbacks.onEnded(reason, this.wishCaptured);
   }
 
   private startCountdown(maxDurationSec: number) {
@@ -280,15 +290,58 @@ export class SantaHotlineController {
     if (!conn) return;
     void (async () => {
       try {
-        for await (const _evt of conn.receive()) {
+        for await (const rawEvt of conn.receive()) {
           if (this.closed) break;
+          const evt = rawEvt as {
+            event_type?: string;
+            call_id?: string;
+            name?: string;
+            arguments?: Record<string, unknown>;
+          };
+          if (evt?.event_type === 'function_call' && evt.name === 'save_christmas_wish') {
+            const rawAuthor =
+              typeof evt.arguments?.author === 'string' ? evt.arguments.author.trim() : '';
+            const rawWish =
+              typeof evt.arguments?.wish === 'string' ? evt.arguments.wish.trim() : '';
+            if (rawWish) {
+              const draft: CapturedSantaWish = {
+                author: rawAuthor.slice(0, 24),
+                wish: rawWish.slice(0, 240),
+              };
+              this.wishCaptured = draft;
+              this.wishCapturedAt = performance.now();
+              this.santaSpokeAfterWish = false;
+              this.callbacks.onWishCaptured(draft);
+            }
+            if (evt.call_id) {
+              void conn
+                .send({
+                  event_type: 'function_result',
+                  call_id: evt.call_id,
+                  name: evt.name,
+                  result: {
+                    saved: true,
+                    instruction:
+                      'Wish card is ready! Give one joyful Merry Christmas farewell sentence and invite them to hang it on the tree.',
+                  },
+                })
+                .catch(() => {});
+            }
+            // Soft safety auto-wrap-up after Santa finishes his warm goodbye (max 9s)
+            if (this.wrapUpTimerId !== null) window.clearTimeout(this.wrapUpTimerId);
+            this.wrapUpTimerId = window.setTimeout(() => {
+              if (!this.closed && this.wishCaptured) {
+                void this.end('wish_saved');
+              }
+            }, 9000);
+          }
         }
         if (!this.closed) {
-          await this.end('remote');
+          await this.end(this.wishCaptured ? 'wish_saved' : 'remote');
         }
       } catch {
         if (!this.closed) {
-          await this.end('remote');
+          await this.end(this.wishCaptured ? 'wish_saved' : 'remote');
         }
       }
     })();
@@ -345,9 +398,23 @@ export class SantaHotlineController {
         const now = performance.now();
         if (santaLvl > 0.045) {
           this.lastSantaVoiceAt = now;
+          if (this.wishCaptured && now - this.wishCapturedAt > 350) {
+            this.santaSpokeAfterWish = true;
+          }
           this.setState('speaking');
         } else if (now - this.lastSantaVoiceAt > 360 && this.currentState === 'speaking') {
           this.setState('listening');
+        }
+
+        // Once Santa finishes his farewell sentence after saving the wish, gracefully wrap up!
+        if (
+          this.wishCaptured &&
+          this.santaSpokeAfterWish &&
+          now - this.lastSantaVoiceAt > 1750 &&
+          now - this.wishCapturedAt > 2400
+        ) {
+          void this.end('wish_saved');
+          return;
         }
 
         this.rafId = window.requestAnimationFrame(tick);
@@ -366,6 +433,10 @@ export class SantaHotlineController {
     if (this.timerId !== null) {
       window.clearInterval(this.timerId);
       this.timerId = null;
+    }
+    if (this.wrapUpTimerId !== null) {
+      window.clearTimeout(this.wrapUpTimerId);
+      this.wrapUpTimerId = null;
     }
     this.localStream?.getTracks().forEach((track) => {
       try {

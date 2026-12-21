@@ -23,11 +23,14 @@ export function Letter({
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
+    // Focus the dialog container instead of the first top-left button (avoids stuck yellow ring on iOS!)
+    el.focus({ preventScroll: true });
     return () => el.close();
   }, []);
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       className={`letter letter--${theme}`}
       aria-label={title}
       onCancel={(e) => {
