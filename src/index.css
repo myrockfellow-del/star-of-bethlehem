@@ -595,9 +595,39 @@ dialog.letter:focus{outline:none}
   background:linear-gradient(155deg,rgba(255,244,218,.2),rgba(255,232,178,.09));
   box-shadow:0 10px 26px rgba(255,212,115,.22);
 }
+@keyframes hotlineGlow{
+  0%,100%{box-shadow:0 8px 24px rgba(255,214,112,.22),inset 0 0 0 1px rgba(255,228,150,.28)}
+  50%{box-shadow:0 10px 30px rgba(255,218,125,.42),inset 0 0 0 1px rgba(255,238,180,.55)}
+}
+@keyframes liveDotPulse{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.45;transform:scale(.82)}
+}
 .letter button.wish-entry-card--hotline{
   border-color:rgba(255,218,125,.82);
   background:linear-gradient(155deg,rgba(245,204,110,.22),rgba(130,20,42,.28));
+}
+.letter button.wish-entry-card--hotline.is-available{
+  border-color:rgba(255,226,142,.95);
+  background:linear-gradient(155deg,rgba(250,210,115,.28),rgba(148,24,48,.34));
+  animation:hotlineGlow 2.4s ease-in-out infinite;
+}
+.letter button.wish-entry-card--hotline.is-full,
+.letter button.wish-entry-card--hotline.is-full:hover{
+  transform:none;
+  border-color:rgba(182,188,200,.32);
+  background:linear-gradient(155deg,rgba(128,134,146,.18),rgba(82,86,96,.18));
+  color:rgba(222,226,234,.72);
+  box-shadow:none;
+  opacity:.68;
+  filter:grayscale(.85);
+  cursor:not-allowed;
+}
+.wish-entry-card--hotline.is-full .wish-entry-head strong{
+  color:rgba(228,232,240,.78);
+}
+.wish-entry-card--hotline.is-full .wish-entry-body small{
+  color:rgba(212,216,224,.7);
 }
 .wish-entry-icon{
   flex:none;
@@ -618,10 +648,19 @@ dialog.letter:focus{outline:none}
   color:#4b0a1a;
   box-shadow:0 0 18px rgba(255,214,112,.45);
 }
+.wish-entry-icon--disabled{
+  background:rgba(155,162,174,.24);
+  border:1px solid rgba(190,196,208,.35);
+  color:rgba(218,222,230,.72);
+  box-shadow:none;
+}
 .wish-entry-body{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
 .wish-entry-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .wish-entry-head strong{font:700 17px/1.2 Georgia,serif;color:#fff7e2}
 .wish-entry-tag{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
   font:700 10.5px/1 Arial,sans-serif;
   font-style:normal;
   letter-spacing:.05em;
@@ -632,9 +671,22 @@ dialog.letter:focus{outline:none}
   color:#ffe9b5;
 }
 .wish-entry-tag--live{
-  background:rgba(24,184,96,.22);
-  border-color:rgba(110,242,165,.55);
-  color:#c8ffe0;
+  background:rgba(24,184,96,.26);
+  border-color:rgba(116,245,172,.68);
+  color:#d2ffe5;
+}
+.wish-entry-tag--full{
+  background:rgba(148,154,166,.22);
+  border-color:rgba(188,194,206,.4);
+  color:rgba(222,226,234,.82);
+}
+.wish-live-dot{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#6bf7a8;
+  box-shadow:0 0 6px #6bf7a8;
+  animation:liveDotPulse 1.5s ease-in-out infinite;
 }
 .wish-entry-body small{
   font:12.5px/1.38 Arial,sans-serif;

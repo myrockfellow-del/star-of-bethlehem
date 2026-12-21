@@ -20,6 +20,37 @@ export interface ExtractedSantaWish {
   wish: string;
 }
 
+export type SantaHotlineStatusReason =
+  | 'available'
+  | 'ip_daily_limit'
+  | 'global_daily_limit'
+  | 'upstream_quota'
+  | 'off_duty'
+  | 'not_configured';
+
+export interface SantaHotlineStatus {
+  available: boolean;
+  reason: SantaHotlineStatusReason;
+}
+
+export async function fetchSantaHotlineStatus(): Promise<SantaHotlineStatus> {
+  try {
+    const res = await fetch('/api/santa/status', {
+      method: 'GET',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return { available: true, reason: 'available' };
+    const data = (await res.json()) as Partial<SantaHotlineStatus>;
+    return {
+      available: Boolean(data.available),
+      reason: (data.reason as SantaHotlineStatusReason) ?? (data.available ? 'available' : 'upstream_quota'),
+    };
+  } catch {
+    return { available: true, reason: 'available' };
+  }
+}
+
 export interface SantaCallCallbacks {
   onStateChange: (state: SantaCallState) => void;
   onCountdown: (remainingSec: number, isFarewellWindow: boolean) => void;

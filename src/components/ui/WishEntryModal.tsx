@@ -1,4 +1,9 @@
-import { PenLine, PhoneCall } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { PenLine, PhoneCall, PhoneOff } from 'lucide-react';
+import {
+  fetchSantaHotlineStatus,
+  type SantaHotlineStatus,
+} from '../../services/santaCallService';
 import { soundFX } from '../../utils/soundEffects';
 import { Letter } from './Letter';
 
@@ -11,6 +16,39 @@ export function WishEntryModal({
   onChooseWrite: () => void;
   onChooseCall: () => void;
 }) {
+  const [hotline, setHotline] = useState<SantaHotlineStatus | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchSantaHotlineStatus().then((status) => {
+      if (!cancelled) setHotline(status);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isChecking = hotline === null;
+  const isAvailable = hotline?.available === true;
+  const isFull = hotline !== null && !hotline.available;
+  const isUsedByMe = hotline?.reason === 'ip_daily_limit';
+
+  const callTagLabel = isChecking
+    ? 'Checking…'
+    : isAvailable
+      ? 'Spots Open · Live'
+      : isUsedByMe
+        ? 'Used Today'
+        : 'Quota Full';
+
+  const callSubtext = isChecking
+    ? 'Checking North Pole voice hotline availability…'
+    : isAvailable
+      ? 'Free voice spots are available right now — try talking to Santa live!'
+      : isUsedByMe
+        ? 'You’ve already called Santa today — come back tomorrow or write a Wish Card!'
+        : 'Today’s free voice quota is full (resets daily at 16:00 UTC+8). Write a Wish instead!';
+
   return (
     <Letter title="North Pole Post & Hotline" close={onClose} theme="velvet">
       <div className="wish-entry">
@@ -43,27 +81,49 @@ export function WishEntryModal({
 
           <button
             type="button"
-            className="wish-entry-card wish-entry-card--hotline"
+            disabled={isChecking || isFull}
+            className={`wish-entry-card wish-entry-card--hotline ${
+              isAvailable ? 'is-available' : isFull ? 'is-full' : ''
+            }`}
             onClick={() => {
+              if (!isAvailable) return;
               soundFX.playChime(5);
               onChooseCall();
             }}
           >
-            <span className="wish-entry-icon wish-entry-icon--call" aria-hidden="true">
-              <PhoneCall size={22} />
+            <span
+              className={`wish-entry-icon ${
+                isFull ? 'wish-entry-icon--disabled' : 'wish-entry-icon--call'
+              }`}
+              aria-hidden="true"
+            >
+              {isFull ? <PhoneOff size={21} /> : <PhoneCall size={22} />}
             </span>
             <span className="wish-entry-body">
               <span className="wish-entry-head">
                 <strong>Call Out Santa</strong>
-                <em className="wish-entry-tag wish-entry-tag--live">Live Voice · 60s</em>
+                <em
+                  className={`wish-entry-tag ${
+                    isAvailable
+                      ? 'wish-entry-tag--live'
+                      : isFull
+                        ? 'wish-entry-tag--full'
+                        : ''
+                  }`}
+                >
+                  {isAvailable && <span className="wish-live-dot" aria-hidden="true" />}
+                  {callTagLabel}
+                </em>
               </span>
-              <small>Tell Santa your wish live — he’ll hang it straight onto the tree!</small>
+              <small>{callSubtext}</small>
             </span>
           </button>
         </div>
 
         <p className="wish-entry-note">
-          ✦ 1 live North Pole call per day · Written wish cards are always unlimited
+          {isFull
+            ? '✦ Written wish cards are always open & unlimited'
+            : '✦ Free voice spots open now · 1 call per visitor/day · Written wishes are unlimited'}
         </p>
       </div>
     </Letter>

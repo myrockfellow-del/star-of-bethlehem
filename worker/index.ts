@@ -49,6 +49,11 @@ function getTaipeiDayKey(nowMs = Date.now()): string {
   return new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+// Google AI Studio Free Tier daily quota resets at 00:00 UTC-8 (= 16:00 UTC+8 Taiwan time)
+function getGoogleQuotaDayKey(nowMs = Date.now()): string {
+  return new Date(nowMs - 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 function isOriginAllowed(request: Request, url: URL, allowedCsv?: string): boolean {
   if (request.headers.get('sec-fetch-site') === 'cross-site') return false;
   const rawOrigin = request.headers.get('origin') || '';
@@ -599,6 +604,50 @@ export default {
       return jsonResponse(200, row);
     }
 
+    // Check live Santa voice hotline availability without consuming any Google API quota: GET /api/santa/status
+    if (pathname === '/api/santa/status') {
+      if (request.method !== 'GET') return jsonResponse(405, null);
+
+      if ((env.SANTA_VOICE_ENABLED ?? 'true').toLowerCase() === 'false') {
+        return jsonResponse(200, { available: false, reason: 'off_duty' });
+      }
+      if (!env.GEMINI_API_KEY?.trim()) {
+        return jsonResponse(200, { available: false, reason: 'not_configured' });
+      }
+
+      const ipMax = Math.max(1, Number(env.SANTA_DAILY_IP_MAX ?? 1));
+      const globalMax = Math.max(1, Number(env.SANTA_DAILY_GLOBAL_MAX ?? 50));
+      const now = Date.now();
+      const dayKey = getTaipeiDayKey(now);
+      const googleDayKey = `429:${getGoogleQuotaDayKey(now)}`;
+      const ipHash = await sha256Hex(`santa:${getClientIp(request)}`);
+
+      const [ipRow, globalRow, upstream429Row] = await Promise.all([
+        env.WISH_DB.prepare(
+          'SELECT count FROM santa_call_ip_daily WHERE day_key = ?1 AND ip_hash = ?2'
+        )
+          .bind(dayKey, ipHash)
+          .first<{ count: number }>(),
+        env.WISH_DB.prepare('SELECT count FROM santa_call_global_daily WHERE day_key = ?1')
+          .bind(dayKey)
+          .first<{ count: number }>(),
+        env.WISH_DB.prepare('SELECT count FROM santa_call_global_daily WHERE day_key = ?1')
+          .bind(googleDayKey)
+          .first<{ count: number }>(),
+      ]);
+
+      if ((upstream429Row?.count ?? 0) > 0) {
+        return jsonResponse(200, { available: false, reason: 'upstream_quota' });
+      }
+      if ((globalRow?.count ?? 0) >= globalMax) {
+        return jsonResponse(200, { available: false, reason: 'global_daily_limit' });
+      }
+      if ((ipRow?.count ?? 0) >= ipMax) {
+        return jsonResponse(200, { available: false, reason: 'ip_daily_limit' });
+      }
+      return jsonResponse(200, { available: true, reason: 'available' });
+    }
+
     // Mint an ephemeral Gemini Live session for Call Out Santa: POST /api/santa/session
     if (pathname === '/api/santa/session') {
       if (request.method !== 'POST') return jsonResponse(405, null);
@@ -624,10 +673,11 @@ export default {
       const maxDurationSec = Math.min(90, Math.max(30, Number(env.SANTA_CALL_MAX_SEC ?? 60)));
       const now = Date.now();
       const dayKey = getTaipeiDayKey(now);
+      const googleDayKey = `429:${getGoogleQuotaDayKey(now)}`;
       const ipHash = await sha256Hex(`santa:${getClientIp(request)}`);
 
-      // Gate 3 & 4: Per-IP daily limit (1/day) & Global daily circuit breaker (50/day)
-      const [ipRow, globalRow] = await Promise.all([
+      // Gate 3 & 4: Per-IP daily limit (1/day), Global daily cap (50/day) & Google 429 cooldown
+      const [ipRow, globalRow, upstream429Row] = await Promise.all([
         env.WISH_DB.prepare(
           'SELECT count FROM santa_call_ip_daily WHERE day_key = ?1 AND ip_hash = ?2'
         )
@@ -636,8 +686,17 @@ export default {
         env.WISH_DB.prepare('SELECT count FROM santa_call_global_daily WHERE day_key = ?1')
           .bind(dayKey)
           .first<{ count: number }>(),
+        env.WISH_DB.prepare('SELECT count FROM santa_call_global_daily WHERE day_key = ?1')
+          .bind(googleDayKey)
+          .first<{ count: number }>(),
       ]);
 
+      if ((upstream429Row?.count ?? 0) > 0) {
+        return jsonResponse(429, {
+          code: 'upstream_quota',
+          error: SANTA_BUSY_MESSAGE,
+        });
+      }
       if ((ipRow?.count ?? 0) >= ipMax) {
         return jsonResponse(429, {
           code: 'ip_daily_limit',
@@ -699,8 +758,23 @@ export default {
           }),
         });
 
+        const markUpstream429 = async () => {
+          try {
+            await env.WISH_DB.prepare(
+              `INSERT INTO santa_call_global_daily (day_key, count, updated_at)
+               VALUES (?1, 1, ?2)
+               ON CONFLICT(day_key) DO UPDATE SET count = count + 1, updated_at = ?2`
+            )
+              .bind(googleDayKey, Date.now())
+              .run();
+          } catch {
+            // Best-effort marker
+          }
+        };
+
         if (!createRes.ok) {
           await rollbackQuota();
+          if (createRes.status === 429) await markUpstream429();
           const upstreamStatus = createRes.status === 429 ? 429 : 502;
           return jsonResponse(upstreamStatus, {
             code: upstreamStatus === 429 ? 'upstream_quota' : 'upstream_error',
@@ -732,6 +806,7 @@ export default {
 
         if (!tokenRes.ok) {
           await rollbackQuota();
+          if (tokenRes.status === 429) await markUpstream429();
           const upstreamStatus = tokenRes.status === 429 ? 429 : 502;
           return jsonResponse(upstreamStatus, {
             code: upstreamStatus === 429 ? 'upstream_quota' : 'token_error',

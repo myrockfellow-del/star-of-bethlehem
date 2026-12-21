@@ -425,6 +425,33 @@ export function treeServer(file, options = {}) {
       return send(200, row);
     }
 
+    if (path === '/api/santa/status') {
+      if (req.method !== 'GET') return send(405, null);
+      if (!santaVoiceEnabled) {
+        return send(200, { available: false, reason: 'off_duty' });
+      }
+      const apiKey = String(options.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '').trim();
+      if (!santaSessionFactory && !apiKey) {
+        return send(200, { available: false, reason: 'not_configured' });
+      }
+      const now = Date.now();
+      const dayKey = new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+      const ipHash = sha256Hex(`santa:${getClientIp(req)}`);
+      const ipRow = db
+        .prepare('SELECT count FROM santa_call_ip_daily WHERE day_key = ? AND ip_hash = ?')
+        .get(dayKey, ipHash);
+      const globalRow = db
+        .prepare('SELECT count FROM santa_call_global_daily WHERE day_key = ?')
+        .get(dayKey);
+      if ((globalRow?.count ?? 0) >= santaDailyGlobalMax) {
+        return send(200, { available: false, reason: 'global_daily_limit' });
+      }
+      if ((ipRow?.count ?? 0) >= santaDailyIpMax) {
+        return send(200, { available: false, reason: 'ip_daily_limit' });
+      }
+      return send(200, { available: true, reason: 'available' });
+    }
+
     if (path === '/api/santa/session') {
       if (req.method !== 'POST') return send(405, null);
       const busyMsg =
