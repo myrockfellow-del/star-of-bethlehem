@@ -9,7 +9,13 @@ export type SantaCallState =
 
 export type SantaEndReason = 'user' | 'timeout' | 'remote' | 'wish_saved';
 
-export interface CapturedSantaWish {
+export interface SantaCallTranscript {
+  userText: string;
+  modelText: string;
+}
+
+export interface ExtractedSantaWish {
+  hasWish: boolean;
   author: string;
   wish: string;
 }
@@ -18,12 +24,12 @@ export interface SantaCallCallbacks {
   onStateChange: (state: SantaCallState) => void;
   onCountdown: (remainingSec: number, isFarewellWindow: boolean) => void;
   onLevels: (micLevel: number, santaLevel: number) => void;
-  onWishCaptured: (draft: CapturedSantaWish) => void;
-  onEnded: (reason: SantaEndReason, capturedWish: CapturedSantaWish | null) => void;
+  onTranscriptUpdate: (transcript: SantaCallTranscript) => void;
+  onEnded: (reason: SantaEndReason, transcript: SantaCallTranscript) => void;
   onError: (code: string, message: string) => void;
 }
 
-interface SantaSessionResponse {
+interface SessionResponse {
   interactionId: string;
   authToken: string;
   maxDurationSec: number;
@@ -34,22 +40,68 @@ interface SantaSessionResponse {
 const DEFAULT_BUSY_MESSAGE =
   'Santa is busy feeding the reindeers right now! Please leave him a written wish instead.';
 
-function computeRmsLevel(analyser: AnalyserNode | null, buf: Uint8Array<ArrayBuffer>): number {
+const FAREWELL_CUE_RE =
+  /merry christmas|goodbye|bye[- ]?bye|hang .* on the tree|聖誕快樂|再見|拜拜|掛上聖誕樹|掛到樹上/i;
+
+function computeRmsLevel(
+  analyser: AnalyserNode | null,
+  buffer: Uint8Array<ArrayBuffer>
+): number {
   if (!analyser) return 0;
-  analyser.getByteTimeDomainData(buf);
-  let sumSq = 0;
-  for (let i = 0; i < buf.length; i++) {
-    const v = (buf[i] - 128) / 128;
-    sumSq += v * v;
+  analyser.getByteTimeDomainData(buffer);
+  let sum = 0;
+  for (let i = 0; i < buffer.length; i++) {
+    const centered = (buffer[i] - 128) / 128;
+    sum += centered * centered;
   }
-  const rms = Math.sqrt(sumSq / buf.length);
-  return Math.min(1, rms * 3.4);
+  const rms = Math.sqrt(sum / buffer.length);
+  return Math.min(1, rms * 3.8);
 }
 
 /**
- * Manages a single time-bounded, full-duplex voice call with Santa via
- * Cloudflare Worker ephemeral token + Gemini Live Interactions WebRTC (`gemini-live-duplex-1`).
+ * Distill the spoken call transcript into a clean { author, wish } via Worker + Gemini Flash,
+ * with instant local fallback so a caller's spoken wish is never lost.
  */
+export async function extractSpokenWish(
+  transcript: SantaCallTranscript
+): Promise<ExtractedSantaWish> {
+  const cleanUser = transcript.userText.trim();
+  const cleanModel = transcript.modelText.trim();
+  if (!cleanUser) {
+    return { hasWish: false, author: '', wish: '' };
+  }
+  const fallback: ExtractedSantaWish = {
+    hasWish: true,
+    author: '',
+    wish: cleanUser.slice(0, 200),
+  };
+  try {
+    const res = await fetch('/api/santa/extract-wish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userTranscript: cleanUser.slice(0, 1500),
+        modelTranscript: cleanModel.slice(0, 1500),
+      }),
+      signal: AbortSignal.timeout(6500),
+    });
+    if (!res.ok) return fallback;
+    const data = (await res.json()) as Partial<ExtractedSantaWish>;
+    const wish = typeof data.wish === 'string' ? data.wish.trim().slice(0, 200) : '';
+    const author = typeof data.author === 'string' ? data.author.trim().slice(0, 24) : '';
+    if (!wish) {
+      return { hasWish: false, author: '', wish: '' };
+    }
+    return {
+      hasWish: data.hasWish !== false,
+      author,
+      wish,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export class SantaHotlineController {
   private callbacks: SantaCallCallbacks;
   private localStream: MediaStream | null = null;
@@ -61,20 +113,20 @@ export class SantaHotlineController {
   private rafId: number | null = null;
   private timerId: number | null = null;
   private wrapUpTimerId: number | null = null;
+  private modelSpeakIdleTimerId: number | null = null;
   private muted = false;
   private closed = false;
   private lastSantaVoiceAt = 0;
-  private wishCaptured: CapturedSantaWish | null = null;
-  private wishCapturedAt = 0;
-  private santaSpokeAfterWish = false;
+  private modelTranscriptActive = false;
   private currentState: SantaCallState = 'idle';
+  private utterances: Array<{ id: string; source: 'user' | 'model'; text: string }> = [];
+  private utteranceMap = new Map<string, { id: string; source: 'user' | 'model'; text: string }>();
   private transport: {
     setAudioEnabled: (enabled: boolean) => boolean;
     close: () => void;
     remoteMediaStream?: MediaStream;
   } | null = null;
   private connection: {
-    send: (input: string | Record<string, unknown>) => Promise<void>;
     cancel: () => Promise<void>;
     detach: () => void;
     receive: () => AsyncGenerator<unknown>;
@@ -90,26 +142,39 @@ export class SantaHotlineController {
     this.callbacks.onStateChange(next);
   }
 
+  private getTranscriptSnapshot(): SantaCallTranscript {
+    const userParts: string[] = [];
+    const modelParts: string[] = [];
+    for (const u of this.utterances) {
+      const t = u.text.trim();
+      if (!t) continue;
+      if (u.source === 'user') userParts.push(t);
+      else modelParts.push(t);
+    }
+    return {
+      userText: userParts.join(' ').replace(/\s+/g, ' ').trim(),
+      modelText: modelParts.join(' ').replace(/\s+/g, ' ').trim(),
+    };
+  }
+
   async start(): Promise<void> {
     this.closed = false;
     this.muted = false;
+    this.utterances = [];
+    this.utteranceMap.clear();
+    this.modelTranscriptActive = false;
     this.setState('connecting');
 
-    // 1. Check WebRTC + Microphone availability first (before consuming daily quota!)
-    if (
-      typeof navigator === 'undefined' ||
-      !navigator.mediaDevices?.getUserMedia ||
-      typeof RTCPeerConnection === 'undefined'
-    ) {
+    // 1. Acquire microphone FIRST (preserves iOS Safari user-gesture & avoids consuming daily quota if denied)
+    if (!navigator.mediaDevices?.getUserMedia) {
       this.setState('error');
       this.callbacks.onError(
-        'unsupported_browser',
-        'Your browser does not support live voice calls. Open in Safari or Chrome, or leave Santa a written wish!'
+        'mic_unsupported',
+        'Microphone is not available in this browser. Open in Safari or Chrome, or leave Santa a written wish!'
       );
       return;
     }
 
-    // 2. Request microphone directly inside user gesture (critical for iOS Safari)
     try {
       this.localStream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -119,14 +184,11 @@ export class SantaHotlineController {
         },
         video: false,
       });
-    } catch (err) {
-      const name = err instanceof Error ? err.name : '';
+    } catch {
       this.setState('error');
       this.callbacks.onError(
         'mic_denied',
-        name === 'NotAllowedError' || name === 'PermissionDeniedError'
-          ? 'Microphone access was blocked. Please allow microphone permission in your browser, or leave Santa a written wish instead!'
-          : 'No microphone was detected on this device. Please leave Santa a written wish instead!'
+        'Microphone permission is needed to talk to Santa. Please allow microphone access or write a wish instead!'
       );
       return;
     }
@@ -136,34 +198,30 @@ export class SantaHotlineController {
       return;
     }
 
-    // Prepare <audio> element synchronously while still near the tap gesture for iOS autoplay
+    // 2. Prepare remote audio element inside user-gesture chain (iOS Safari autoplay compliance)
     const audioEl = document.createElement('audio');
     audioEl.autoplay = true;
     audioEl.setAttribute('playsinline', 'true');
+    audioEl.muted = false;
     audioEl.volume = 1;
     this.audioEl = audioEl;
 
-    // 3. Mint ephemeral session token from Cloudflare Worker (enforces origin, IP 1/day, global 50/day)
-    let session: SantaSessionResponse;
+    // 3. Mint ephemeral interaction token from Cloudflare Worker (enforces origin, IP & daily limits)
+    let session: SessionResponse;
     try {
       const res = await fetch('/api/santa/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        signal: AbortSignal.timeout(15000),
       });
-      const body = (await res.json().catch(() => ({}))) as Partial<SantaSessionResponse> & {
+      const body = (await res.json().catch(() => ({}))) as Partial<SessionResponse> & {
         code?: string;
         error?: string;
       };
       if (!res.ok || !body.interactionId || !body.authToken) {
         this.cleanupMedia();
-        const isQuotaOrBusy =
-          res.status === 429 ||
-          res.status === 503 ||
-          body.code === 'ip_daily_limit' ||
-          body.code === 'global_daily_limit' ||
-          body.code === 'off_duty' ||
-          body.code === 'not_configured';
-        this.setState(isQuotaOrBusy ? 'busy' : 'error');
+        this.setState('busy');
         this.callbacks.onError(body.code || `http_${res.status}`, body.error || DEFAULT_BUSY_MESSAGE);
         return;
       }
@@ -189,7 +247,7 @@ export class SantaHotlineController {
       return;
     }
 
-    // 4. Lazy-load @google/genai and connect full-duplex WebRTC transport
+    // 4. Lazy-load @google/genai and connect full-duplex WebRTC transport (pure audio—NO text input!)
     try {
       const { GoogleGenAI, InteractionWebRTCTransport } = await import('@google/genai');
       if (this.closed) {
@@ -223,13 +281,6 @@ export class SantaHotlineController {
       this.startAudioMetering();
       this.startCountdown(session.maxDurationSec);
       this.listenServerEvents();
-
-      // Nudge Santa to open warmly with a soft "Ho ho ho!" immediately upon pickup
-      void this.connection
-        ?.send(
-          'The caller just connected to the North Pole Hotline! Greet them warmly right away with a soft "Ho ho ho!" and invite them to share their name and Christmas wish.'
-        )
-        .catch(() => {});
     } catch {
       await this.cleanupAll();
       if (!this.closed) {
@@ -254,14 +305,14 @@ export class SantaHotlineController {
   async end(reason: SantaEndReason = 'user'): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    const finalTranscript = this.getTranscriptSnapshot();
     await this.cleanupAll();
     this.setState('ended');
-    this.callbacks.onEnded(reason, this.wishCaptured);
+    this.callbacks.onEnded(reason, finalTranscript);
   }
 
   private startCountdown(maxDurationSec: number) {
     let remaining = Math.max(15, Math.round(maxDurationSec));
-    let farewellSent = false;
     this.callbacks.onCountdown(remaining, remaining <= 15);
 
     this.timerId = window.setInterval(() => {
@@ -269,15 +320,6 @@ export class SantaHotlineController {
       remaining -= 1;
       const isFarewell = remaining <= 15;
       this.callbacks.onCountdown(Math.max(0, remaining), isFarewell);
-
-      if (isFarewell && !farewellSent) {
-        farewellSent = true;
-        void this.connection
-          ?.send(
-            '[System notice: The North Pole snowstorm is making our signal fade — only 15 seconds left! Please warmly wrap up with a heartfelt Christmas blessing and say Merry Christmas and goodbye now.]'
-          )
-          .catch(() => {});
-      }
 
       if (remaining <= 0) {
         void this.end('timeout');
@@ -294,54 +336,84 @@ export class SantaHotlineController {
           if (this.closed) break;
           const evt = rawEvt as {
             event_type?: string;
-            call_id?: string;
-            name?: string;
-            arguments?: Record<string, unknown>;
+            transcript_id?: string;
+            source?: string;
+            text?: string;
+            transcription_type?: string;
           };
-          if (evt?.event_type === 'function_call' && evt.name === 'save_christmas_wish') {
-            const rawAuthor =
-              typeof evt.arguments?.author === 'string' ? evt.arguments.author.trim() : '';
-            const rawWish =
-              typeof evt.arguments?.wish === 'string' ? evt.arguments.wish.trim() : '';
-            if (rawWish) {
-              const draft: CapturedSantaWish = {
-                author: rawAuthor.slice(0, 24),
-                wish: rawWish.slice(0, 240),
-              };
-              this.wishCaptured = draft;
-              this.wishCapturedAt = performance.now();
-              this.santaSpokeAfterWish = false;
-              this.callbacks.onWishCaptured(draft);
+
+          if (evt?.event_type === 'output.transcript.start' && evt.transcript_id) {
+            const src: 'user' | 'model' = evt.source === 'user' ? 'user' : 'model';
+            let entry = this.utteranceMap.get(evt.transcript_id);
+            if (!entry) {
+              entry = { id: evt.transcript_id, source: src, text: '' };
+              this.utteranceMap.set(evt.transcript_id, entry);
+              this.utterances.push(entry);
             }
-            if (evt.call_id) {
-              void conn
-                .send({
-                  event_type: 'function_result',
-                  call_id: evt.call_id,
-                  name: evt.name,
-                  result: {
-                    saved: true,
-                    instruction:
-                      'Wish card is ready! Give one joyful Merry Christmas farewell sentence and invite them to hang it on the tree.',
-                  },
-                })
-                .catch(() => {});
-            }
-            // Soft safety auto-wrap-up after Santa finishes his warm goodbye (max 9s)
-            if (this.wrapUpTimerId !== null) window.clearTimeout(this.wrapUpTimerId);
-            this.wrapUpTimerId = window.setTimeout(() => {
-              if (!this.closed && this.wishCaptured) {
-                void this.end('wish_saved');
+            if (src === 'model') {
+              this.modelTranscriptActive = true;
+              this.lastSantaVoiceAt = performance.now();
+              if (this.modelSpeakIdleTimerId !== null) {
+                window.clearTimeout(this.modelSpeakIdleTimerId);
+                this.modelSpeakIdleTimerId = null;
               }
-            }, 9000);
+              this.setState('speaking');
+            } else if (this.wrapUpTimerId !== null) {
+              // Caller kept speaking — cancel pending auto-hangup so we never cut them off!
+              window.clearTimeout(this.wrapUpTimerId);
+              this.wrapUpTimerId = null;
+            }
+          } else if (evt?.event_type === 'output.transcript.delta' && evt.transcript_id) {
+            const entry = this.utteranceMap.get(evt.transcript_id);
+            if (entry && typeof evt.text === 'string' && evt.transcription_type !== 'interim') {
+              entry.text += evt.text;
+              if (entry.source === 'model') {
+                this.lastSantaVoiceAt = performance.now();
+                this.setState('speaking');
+              } else {
+                this.callbacks.onTranscriptUpdate(this.getTranscriptSnapshot());
+              }
+            }
+          } else if (evt?.event_type === 'output.transcript.stop' && evt.transcript_id) {
+            const entry = this.utteranceMap.get(evt.transcript_id);
+            if (entry?.source === 'model') {
+              this.modelTranscriptActive = false;
+              this.lastSantaVoiceAt = performance.now();
+              if (this.modelSpeakIdleTimerId !== null) {
+                window.clearTimeout(this.modelSpeakIdleTimerId);
+              }
+              this.modelSpeakIdleTimerId = window.setTimeout(() => {
+                if (!this.closed && !this.modelTranscriptActive && this.currentState === 'speaking') {
+                  this.setState('listening');
+                }
+              }, 550);
+
+              const snapshot = this.getTranscriptSnapshot();
+              if (
+                snapshot.userText.length >= 4 &&
+                FAREWELL_CUE_RE.test(entry.text)
+              ) {
+                if (this.wrapUpTimerId !== null) window.clearTimeout(this.wrapUpTimerId);
+                // Let the last 2.2s of Santa's Merry Christmas audio finish cleanly, then hang wish!
+                this.wrapUpTimerId = window.setTimeout(() => {
+                  if (!this.closed && !this.modelTranscriptActive) {
+                    void this.end('wish_saved');
+                  }
+                }, 2200);
+              }
+            } else if (entry?.source === 'user') {
+              this.callbacks.onTranscriptUpdate(this.getTranscriptSnapshot());
+            }
           }
         }
         if (!this.closed) {
-          await this.end(this.wishCaptured ? 'wish_saved' : 'remote');
+          const snap = this.getTranscriptSnapshot();
+          await this.end(snap.userText.length >= 2 ? 'wish_saved' : 'remote');
         }
       } catch {
         if (!this.closed) {
-          await this.end(this.wishCaptured ? 'wish_saved' : 'remote');
+          const snap = this.getTranscriptSnapshot();
+          await this.end(snap.userText.length >= 2 ? 'wish_saved' : 'remote');
         }
       }
     })();
@@ -392,29 +464,26 @@ export class SantaHotlineController {
         }
 
         const micLvl = this.muted ? 0 : computeRmsLevel(this.localAnalyser, localBuf);
-        const santaLvl = computeRmsLevel(this.remoteAnalyser, remoteBuf);
+        const measuredSantaLvl = computeRmsLevel(this.remoteAnalyser, remoteBuf);
+        // On iOS Safari where remote WebRTC AnalyserNode may read 0, gently pulse while Santa's transcript is active
+        const santaLvl =
+          measuredSantaLvl > 0.02
+            ? measuredSantaLvl
+            : this.modelTranscriptActive
+              ? 0.28 + 0.16 * Math.sin(performance.now() * 0.012)
+              : 0;
         this.callbacks.onLevels(micLvl, santaLvl);
 
         const now = performance.now();
-        if (santaLvl > 0.045) {
+        if (measuredSantaLvl > 0.045) {
           this.lastSantaVoiceAt = now;
-          if (this.wishCaptured && now - this.wishCapturedAt > 350) {
-            this.santaSpokeAfterWish = true;
-          }
           this.setState('speaking');
-        } else if (now - this.lastSantaVoiceAt > 360 && this.currentState === 'speaking') {
-          this.setState('listening');
-        }
-
-        // Once Santa finishes his farewell sentence after saving the wish, gracefully wrap up!
-        if (
-          this.wishCaptured &&
-          this.santaSpokeAfterWish &&
-          now - this.lastSantaVoiceAt > 1750 &&
-          now - this.wishCapturedAt > 2400
+        } else if (
+          !this.modelTranscriptActive &&
+          now - this.lastSantaVoiceAt > 420 &&
+          this.currentState === 'speaking'
         ) {
-          void this.end('wish_saved');
-          return;
+          this.setState('listening');
         }
 
         this.rafId = window.requestAnimationFrame(tick);
@@ -437,6 +506,10 @@ export class SantaHotlineController {
     if (this.wrapUpTimerId !== null) {
       window.clearTimeout(this.wrapUpTimerId);
       this.wrapUpTimerId = null;
+    }
+    if (this.modelSpeakIdleTimerId !== null) {
+      window.clearTimeout(this.modelSpeakIdleTimerId);
+      this.modelSpeakIdleTimerId = null;
     }
     this.localStream?.getTracks().forEach((track) => {
       try {

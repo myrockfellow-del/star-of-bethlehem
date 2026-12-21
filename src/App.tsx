@@ -18,6 +18,7 @@ import { FriendCardModal } from './components/ui/FriendCardModal';
 import { WishEntryModal } from './components/ui/WishEntryModal';
 import { CallSantaModal } from './components/ui/CallSantaModal';
 import { BlessingModal } from './components/ui/BlessingModal';
+import { extractSpokenWish } from './services/santaCallService';
 import {
   pickRandomBlessingVerse,
   type BlessingVerse,
@@ -510,29 +511,46 @@ export function App() {
             setSantaWishDraft(null);
             setWishComposerOpen(true);
           }}
-          onHangSpokenWish={(spoken) => {
+          onCallFinished={(transcript, reason) => {
             setSantaCallOpen(false);
             setSelectedWishId(null);
-            const cleanMessage = spoken.message.trim().slice(0, 240);
-            if (!cleanMessage) return;
-            const hasCjk = /[\u4e00-\u9fff]/.test(cleanMessage);
-            const cleanAuthor =
-              spoken.author.trim().slice(0, 24) || (hasCjk ? '聖誕好友' : 'A Friend');
-            void handleCreateWish({
-              author: cleanAuthor,
-              message: cleanMessage,
-              isPublic: true,
-            }).catch(() => {
-              // Network fallback: never lose the caller's spoken wish
-              setSantaWishDraft({
-                author: cleanAuthor,
-                message: cleanMessage,
-                fromCall: true,
-                nonce: Date.now(),
-              });
-              setWishComposerOpen(true);
-              showToast('Could not reach the tree — tap to hang your wish!');
-            });
+            const rawUser = transcript.userText.trim();
+            if (rawUser.length < 2) {
+              showToast(
+                reason === 'timeout'
+                  ? '❄️ Blizzard cut the line — tap Send a wish card anytime!'
+                  : 'Call ended · Tap Send a wish card anytime!'
+              );
+              return;
+            }
+            showToast('✨ Santa is passing your wish to ELISA…');
+            void (async () => {
+              const extracted = await extractSpokenWish(transcript);
+              const cleanMessage = (extracted.wish || rawUser).trim().slice(0, 240);
+              if (!cleanMessage) {
+                showToast('Call ended · Tap Send a wish card anytime!');
+                return;
+              }
+              const hasCjk = /[\u4e00-\u9fff]/.test(cleanMessage);
+              const cleanAuthor =
+                extracted.author.trim().slice(0, 24) || (hasCjk ? '聖誕好友' : 'A Friend');
+              try {
+                await handleCreateWish({
+                  author: cleanAuthor,
+                  message: cleanMessage,
+                  isPublic: true,
+                });
+              } catch {
+                setSantaWishDraft({
+                  author: cleanAuthor,
+                  message: cleanMessage,
+                  fromCall: true,
+                  nonce: Date.now(),
+                });
+                setWishComposerOpen(true);
+                showToast('Could not reach the tree — tap to hang your wish!');
+              }
+            })();
           }}
         />
       )}

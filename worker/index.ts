@@ -32,43 +32,18 @@ const VALID_CARD_THEMES = new Set(['vellum', 'velvet']);
 
 const SANTA_MODEL_ID = 'gemini-live-duplex-1';
 const SANTA_VOICE_NAME = 'Umbriel';
+const SANTA_EXTRACT_MODEL_ID = 'gemini-2.5-flash';
 const SANTA_BUSY_MESSAGE =
   'Santa is busy feeding the reindeers right now! Please leave him a written wish instead.';
 const SANTA_SYSTEM_INSTRUCTION = `You are Santa Claus answering a magical North Pole hotline inside an interactive Christmas Wish Card web app.
 Personality: Warm, jolly, gentle, playful, and concise—like a cozy plush-toy Santa who genuinely loves hearing people's holiday wishes.
 Voice, Pacing & Wrap-Up Rules:
-- Keep every reply short and conversational (1 to 3 sentences max) so the call feels snappy and natural.
-- Greet the caller warmly with a soft "Ho ho ho!" when the call connects, and invite them to share their name and Christmas wish.
-- Keep the conversation to 2 to 3 short turns total so it reaches a joyful, natural ending without dragging on.
-- As soon as the caller shares their Christmas wish, react with warmth and immediately call the tool "save_christmas_wish" with their wish (and their name if mentioned), written cleanly in the EXACT language they spoke (Traditional Chinese if they spoke Chinese; English if they spoke English).
-- Right after calling "save_christmas_wish", give a heartfelt 1-sentence Christmas blessing and let them know ELISA will hang their wish right onto the Christmas tree as soon as the call ends, then say a cheerful goodbye!
+- Keep every reply short and conversational (1 to 2 sentences max) so the call feels snappy and natural.
+- When the caller first says hello, greet them warmly with a soft "Ho ho ho!" and invite them to share their name and Christmas wish.
+- Keep the entire call to 2 to 3 short turns so it reaches a joyful, natural ending without dragging on.
+- As soon as the caller shares their Christmas wish, react with warmth, promise that ELISA will hang their wish right onto the Christmas tree, give a heartfelt 1-sentence Christmas blessing, and finish with a cheerful "Merry Christmas! Goodbye!" (or "聖誕快樂！再見！" if they spoke Chinese).
 - If the caller interrupts you, stop gracefully and respond directly to what they just said.
 - Match the caller's language naturally (default to warm, simple English; if they speak Traditional Chinese, reply in warm, natural Traditional Chinese).`;
-
-const SANTA_TOOLS = [
-  {
-    type: 'function',
-    name: 'save_christmas_wish',
-    description:
-      'Saves the caller’s spoken Christmas wish onto a velvet Wish Card so it can be hung as an ornament on the 3D Christmas tree. Call this as soon as the caller shares their wish.',
-    parameters: {
-      type: 'object',
-      properties: {
-        author: {
-          type: 'string',
-          description:
-            'The caller’s name or nickname (max 24 chars), or empty string if they did not share a name.',
-        },
-        wish: {
-          type: 'string',
-          description:
-            'A warm, faithful written version of the caller’s Christmas wish in the exact language they spoke (max 200 chars).',
-        },
-      },
-      required: ['wish'],
-    },
-  },
-];
 
 function getTaipeiDayKey(nowMs = Date.now()): string {
   return new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -717,7 +692,6 @@ export default {
             model: SANTA_MODEL_ID,
             store: false,
             system_instruction: SANTA_SYSTEM_INSTRUCTION,
-            tools: SANTA_TOOLS,
             response_modalities: ['audio'],
             generation_config: {
               speech_config: [{ voice: SANTA_VOICE_NAME }],
@@ -785,6 +759,97 @@ export default {
       } catch {
         await rollbackQuota();
         return jsonResponse(502, { code: 'upstream_network_error', error: SANTA_BUSY_MESSAGE });
+      }
+    }
+
+    // Distill a spoken Santa hotline transcript into a clean Wish Card { author, wish }: POST /api/santa/extract-wish
+    if (pathname === '/api/santa/extract-wish') {
+      if (request.method !== 'POST') return jsonResponse(405, null);
+      if (!isOriginAllowed(request, url, env.SANTA_ALLOWED_ORIGINS)) {
+        return jsonResponse(403, { error: 'Forbidden origin' });
+      }
+      const raw = await readBoundedText(request, MAX_BODY_BYTES);
+      if (raw === null) return jsonResponse(413, null);
+      let input: Record<string, unknown>;
+      try {
+        input = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        return jsonResponse(400, null);
+      }
+      const userTranscript =
+        typeof input.userTranscript === 'string' ? input.userTranscript.trim().slice(0, 1500) : '';
+      const modelTranscript =
+        typeof input.modelTranscript === 'string' ? input.modelTranscript.trim().slice(0, 1500) : '';
+      if (!userTranscript) {
+        return jsonResponse(200, { hasWish: false, author: '', wish: '' });
+      }
+
+      const fallbackWish = userTranscript.slice(0, 200);
+      const apiKey = env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
+      }
+
+      const extractIpHash = await sha256Hex(`santa-extract:${getClientIp(request)}`);
+      const extractLimit = await checkRateLimit(env.WISH_DB, extractIpHash, 10, 600_000);
+      if (!extractLimit.allowed) {
+        return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
+      }
+
+      try {
+        const prompt = `Extract the caller's Christmas wish from this short phone call with Santa Claus.
+Return ONLY valid JSON with keys:
+- "hasWish": boolean (true if the caller shared any Christmas wish, hope, prayer, or holiday message; false only if they only said hello/noise with zero wish)
+- "author": string (caller's name or nickname if mentioned by the caller or Santa, max 24 chars, or "" if not mentioned)
+- "wish": string (a warm, faithful written version of the caller's wish in the EXACT language the caller spoke—Traditional Chinese if Chinese, English if English—cleaning up filler words or minor speech-to-text typos without inventing new facts, max 200 chars)
+
+Caller transcript:
+${userTranscript}
+
+Santa transcript (for name/context only):
+${modelTranscript}`;
+
+        const flashRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${SANTA_EXTRACT_MODEL_ID}:generateContent`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.2,
+                thinkingConfig: { thinkingBudget: 0 },
+              },
+            }),
+          }
+        );
+
+        if (!flashRes.ok) {
+          return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
+        }
+
+        const data = (await flashRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        const parsed = JSON.parse(rawJson) as {
+          hasWish?: boolean;
+          author?: unknown;
+          wish?: unknown;
+        };
+        const author = typeof parsed.author === 'string' ? parsed.author.trim().slice(0, 24) : '';
+        const wish = typeof parsed.wish === 'string' ? parsed.wish.trim().slice(0, 200) : '';
+        return jsonResponse(200, {
+          hasWish: Boolean(parsed.hasWish && wish),
+          author,
+          wish: wish || fallbackWish,
+        });
+      } catch {
+        return jsonResponse(200, { hasWish: true, author: '', wish: fallbackWish });
       }
     }
 

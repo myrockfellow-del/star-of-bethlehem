@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, PenLine, PhoneCall, PhoneOff, Radio, Snowflake, Sparkles } from 'lucide-react';
 import {
   SantaHotlineController,
-  type CapturedSantaWish,
   type SantaCallState,
+  type SantaCallTranscript,
   type SantaEndReason,
 } from '../../services/santaCallService';
 import { isInAppBrowser } from '../../utils/deviceTier';
@@ -73,31 +73,29 @@ export function CallSantaModal({
   onClose,
   onBack,
   onSwitchToWrite,
-  onHangSpokenWish,
+  onCallFinished,
 }: {
   onClose: () => void;
   onBack: () => void;
   onSwitchToWrite: () => void;
-  onHangSpokenWish: (wish: { author: string; message: string }) => void;
+  onCallFinished: (transcript: SantaCallTranscript, reason: SantaEndReason) => void;
 }) {
   const controllerRef = useRef<SantaHotlineController | null>(null);
-  const autoOpenedRef = useRef(false);
+  const dismissedRef = useRef(false);
   const [callState, setCallState] = useState<SantaCallState>('connecting');
   const [remainingSec, setRemainingSec] = useState(60);
   const [farewellWindow, setFarewellWindow] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [santaLevel, setSantaLevel] = useState(0);
   const [muted, setMuted] = useState(false);
-  const [capturedWish, setCapturedWish] = useState<CapturedSantaWish | null>(null);
-  const [endReason, setEndReason] = useState<SantaEndReason | null>(null);
+  const [hasSpokenWish, setHasSpokenWish] = useState(false);
   const [errorInfo, setErrorInfo] = useState<{ code: string; message: string } | null>(null);
   const [inAppWarn] = useState(() => isInAppBrowser());
 
   const startCall = () => {
-    autoOpenedRef.current = false;
+    dismissedRef.current = false;
     setErrorInfo(null);
-    setEndReason(null);
-    setCapturedWish(null);
+    setHasSpokenWish(false);
     setMuted(false);
     setRemainingSec(60);
     setFarewellWindow(false);
@@ -118,23 +116,21 @@ export function CallSantaModal({
         setMicLevel(mic);
         setSantaLevel(santa);
       },
-      onWishCaptured: (draft) => {
-        setCapturedWish(draft);
-        soundFX.playChime(5);
+      onTranscriptUpdate: (transcript) => {
+        if (transcript.userText.length >= 3) {
+          setHasSpokenWish((prevHeard) => {
+            if (!prevHeard) soundFX.playChime(5);
+            return true;
+          });
+        }
       },
-      onEnded: (reason, finalWish) => {
-        setEndReason(reason);
+      onEnded: (reason, transcript) => {
         setMicLevel(0);
         setSantaLevel(0);
-        if (finalWish) {
-          setCapturedWish(finalWish);
-          if (!autoOpenedRef.current) {
-            autoOpenedRef.current = true;
-            // Route B: close call modal and directly hang the spoken wish onto the 3D tree!
-            window.setTimeout(() => {
-              onHangSpokenWish({ author: finalWish.author, message: finalWish.wish });
-            }, 260);
-          }
+        if (!dismissedRef.current) {
+          dismissedRef.current = true;
+          // Always close the phone UI cleanly and hand off to ELISA if caller shared a wish!
+          onCallFinished(transcript, reason);
         }
       },
       onError: (code, message) => {
@@ -153,6 +149,7 @@ export function CallSantaModal({
       setCallState('idle');
     }
     return () => {
+      dismissedRef.current = true;
       const ctrl = controllerRef.current;
       controllerRef.current = null;
       if (ctrl) {
@@ -164,24 +161,30 @@ export function CallSantaModal({
   }, []);
 
   const handleHangUp = async () => {
-    soundFX.playChime(capturedWish ? 5 : 0);
-    await controllerRef.current?.end(capturedWish ? 'wish_saved' : 'user');
+    soundFX.playChime(hasSpokenWish ? 5 : 0);
+    const ctrl = controllerRef.current;
+    if (ctrl) {
+      await ctrl.end(hasSpokenWish ? 'wish_saved' : 'user');
+    } else if (!dismissedRef.current) {
+      dismissedRef.current = true;
+      onClose();
+    }
   };
 
   const handleClose = () => {
-    autoOpenedRef.current = true;
+    dismissedRef.current = true;
     void controllerRef.current?.end('user');
     onClose();
   };
 
   const handleBack = () => {
-    autoOpenedRef.current = true;
+    dismissedRef.current = true;
     void controllerRef.current?.end('user');
     onBack();
   };
 
   const handleSwitchWrite = () => {
-    autoOpenedRef.current = true;
+    dismissedRef.current = true;
     void controllerRef.current?.end('user');
     onSwitchToWrite();
   };
@@ -203,15 +206,13 @@ export function CallSantaModal({
         : callState === 'listening'
           ? muted
             ? 'Microphone muted'
-            : 'Listening — tell Santa your wish!'
+            : hasSpokenWish
+              ? 'Listening — Santa heard your wish!'
+              : 'Connected! Say “Hi Santa!” & share your wish'
           : callState === 'busy'
             ? 'North Pole Hotline Busy'
             : callState === 'ended'
-              ? capturedWish
-                ? 'Hanging your wish on the tree…'
-                : endReason === 'timeout'
-                  ? 'Signal lost in the snowstorm!'
-                  : 'Call ended · Merry Christmas!'
+              ? 'Hanging your wish on the tree…'
               : callState === 'error'
                 ? 'Unable to connect'
                 : 'North Pole Hotline Ready';
@@ -241,16 +242,16 @@ export function CallSantaModal({
           {statusText}
         </p>
 
-        {/* Live notification when Santa captures the caller's spoken wish! */}
-        {capturedWish && (isLive || isConnecting) && (
+        {/* Live notification once caller speaks a wish */}
+        {hasSpokenWish && (isLive || isConnecting) && (
           <div className="santa-captured-pill">
             <Sparkles size={14} />
-            <span>Santa heard your wish! ELISA will hang it on the tree right after goodbye…</span>
+            <span>Santa heard your wish! Hang up anytime or wait for Santa’s goodbye…</span>
           </div>
         )}
 
         {/* Humorous Blizzard Air-Traffic-Jam Signal Banner during live/dialing call */}
-        {(isLive || isConnecting) && !capturedWish && (
+        {(isLive || isConnecting) && !hasSpokenWish && (
           <div className={`santa-storm-banner ${farewellWindow ? 'is-urgent' : ''}`}>
             <Snowflake size={15} />
             <span>
@@ -299,23 +300,7 @@ export function CallSantaModal({
           </div>
         )}
 
-        {/* Call Ended Wrap-Up (when caller hung up before sharing a wish) */}
-        {callState === 'ended' && !capturedWish && (
-          <div className="santa-fallback-box">
-            <p>
-              {endReason === 'timeout'
-                ? 'The North Pole blizzard cut our 60-second line! Ready to write your wish and hang it on the Christmas tree?'
-                : 'Ho ho ho! Didn’t catch your wish yet — want to write a velvet Wish Card instead?'}
-            </p>
-            <div className="santa-fallback-actions">
-              <button type="button" className="seal" onClick={handleSwitchWrite}>
-                <PenLine size={17} /> Write a Wish Instead
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Active Phone Call Controls: Mute + Red End Call */}
+        {/* Active Phone Call Controls: Mute + Red End Call / Hang Wish */}
         {(isLive || isConnecting) && (
           <div className="santa-controls">
             <button
@@ -333,10 +318,10 @@ export function CallSantaModal({
               type="button"
               className="santa-ctrl-btn santa-ctrl-btn--hangup"
               onClick={() => void handleHangUp()}
-              aria-label={capturedWish ? 'Finish and hang wish' : 'End call'}
+              aria-label={hasSpokenWish ? 'Finish and hang wish' : 'End call'}
             >
               <PhoneOff size={22} />
-              <span>{capturedWish ? 'Hang Wish' : 'End Call'}</span>
+              <span>{hasSpokenWish ? 'Hang Wish' : 'End Call'}</span>
             </button>
           </div>
         )}
