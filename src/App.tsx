@@ -377,7 +377,7 @@ export function App() {
         onOpenWishModal={() => {
           if (isCardOpen && !activeFlight && !isModalOpen) {
             soundFX.playChime(3);
-            openWishEntry();
+            openFriendCardComposer();
           }
         }}
         onFlightComplete={handleFlightComplete}
@@ -485,7 +485,9 @@ export function App() {
           onClose={() => setWishEntryOpen(false)}
           onChooseWrite={() => {
             setWishEntryOpen(false);
-            openFriendCardComposer();
+            setSelectedWishId(null);
+            setSantaWishDraft(null);
+            setWishComposerOpen(true);
           }}
           onChooseCall={() => {
             setWishEntryOpen(false);
@@ -504,18 +506,33 @@ export function App() {
           }}
           onSwitchToWrite={() => {
             setSantaCallOpen(false);
-            openFriendCardComposer();
+            setSelectedWishId(null);
+            setSantaWishDraft(null);
+            setWishComposerOpen(true);
           }}
-          onOpenWishCard={(draft) => {
+          onHangSpokenWish={(spoken) => {
             setSantaCallOpen(false);
             setSelectedWishId(null);
-            setSantaWishDraft({
-              author: draft?.author ?? '',
-              message: draft?.message ?? '',
-              fromCall: Boolean(draft?.message),
-              nonce: Date.now(),
+            const cleanMessage = spoken.message.trim().slice(0, 240);
+            if (!cleanMessage) return;
+            const hasCjk = /[\u4e00-\u9fff]/.test(cleanMessage);
+            const cleanAuthor =
+              spoken.author.trim().slice(0, 24) || (hasCjk ? '聖誕好友' : 'A Friend');
+            void handleCreateWish({
+              author: cleanAuthor,
+              message: cleanMessage,
+              isPublic: true,
+            }).catch(() => {
+              // Network fallback: never lose the caller's spoken wish
+              setSantaWishDraft({
+                author: cleanAuthor,
+                message: cleanMessage,
+                fromCall: true,
+                nonce: Date.now(),
+              });
+              setWishComposerOpen(true);
+              showToast('Could not reach the tree — tap to hang your wish!');
             });
-            setWishComposerOpen(true);
           }}
         />
       )}
@@ -528,10 +545,6 @@ export function App() {
           onClose={() =>
             setFriendCardModal((prev) => ({ ...prev, open: false }))
           }
-          onBack={() => {
-            setFriendCardModal((prev) => ({ ...prev, open: false }));
-            setWishEntryOpen(true);
-          }}
           onCreated={() => {
             setSantaWaveSignal((c) => c + 1);
             celebrateUntilRef.current = performance.now() + 2600;

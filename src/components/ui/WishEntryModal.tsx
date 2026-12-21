@@ -14,10 +14,10 @@ export function WishEntryModal({
   return (
     <Letter title="North Pole Post & Hotline" close={onClose} theme="velvet">
       <div className="wish-entry">
-        <p className="fc-eyebrow">NORTH POLE POST · 2026</p>
-        <h2 className="wish-entry-title">Send Your Holiday Wish</h2>
+        <p className="fc-eyebrow">THE WISHING TREE · 2026</p>
+        <h2 className="wish-entry-title">Make a Christmas Wish</h2>
         <p className="wish-entry-sub">
-          Write a keepsake Christmas card to share with friends, or call Santa live at the North Pole!
+          Write a velvet wish card or call Santa live — ELISA will hang your wish right on the tree!
         </p>
 
         <div className="wish-entry-grid">
@@ -35,9 +35,9 @@ export function WishEntryModal({
             <span className="wish-entry-body">
               <span className="wish-entry-head">
                 <strong>Write a Wish</strong>
-                <em className="wish-entry-tag">LINE &amp; PNG Card</em>
+                <em className="wish-entry-tag">Velvet Wish Card</em>
               </span>
-              <small>Create a velvet Christmas postcard with a Bible verse &amp; companion.</small>
+              <small>Write your wish on a velvet card and watch ELISA hang it on the tree.</small>
             </span>
           </button>
 
@@ -57,7 +57,7 @@ export function WishEntryModal({
                 <strong>Call Out Santa</strong>
                 <em className="wish-entry-tag wish-entry-tag--live">Live Voice · 60s</em>
               </span>
-              <small>Ring the North Pole Hotline and share your wish live with Santa!</small>
+              <small>Tell Santa your wish live — he’ll hang it straight onto the tree!</small>
             </span>
           </button>
         </div>

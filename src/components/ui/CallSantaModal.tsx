@@ -73,12 +73,12 @@ export function CallSantaModal({
   onClose,
   onBack,
   onSwitchToWrite,
-  onOpenWishCard,
+  onHangSpokenWish,
 }: {
   onClose: () => void;
   onBack: () => void;
   onSwitchToWrite: () => void;
-  onOpenWishCard: (draft: { author: string; message: string } | null) => void;
+  onHangSpokenWish: (wish: { author: string; message: string }) => void;
 }) {
   const controllerRef = useRef<SantaHotlineController | null>(null);
   const autoOpenedRef = useRef(false);
@@ -130,10 +130,10 @@ export function CallSantaModal({
           setCapturedWish(finalWish);
           if (!autoOpenedRef.current) {
             autoOpenedRef.current = true;
-            // Seamlessly hand off to the pre-filled Velvet Wish Card so ELISA can hang it on the 3D tree!
+            // Route B: close call modal and directly hang the spoken wish onto the 3D tree!
             window.setTimeout(() => {
-              onOpenWishCard({ author: finalWish.author, message: finalWish.wish });
-            }, 360);
+              onHangSpokenWish({ author: finalWish.author, message: finalWish.wish });
+            }, 260);
           }
         }
       },
@@ -208,7 +208,7 @@ export function CallSantaModal({
             ? 'North Pole Hotline Busy'
             : callState === 'ended'
               ? capturedWish
-                ? 'Preparing your Wish Card…'
+                ? 'Hanging your wish on the tree…'
                 : endReason === 'timeout'
                   ? 'Signal lost in the snowstorm!'
                   : 'Call ended · Merry Christmas!'
@@ -245,7 +245,7 @@ export function CallSantaModal({
         {capturedWish && (isLive || isConnecting) && (
           <div className="santa-captured-pill">
             <Sparkles size={14} />
-            <span>Santa wrote down your wish! Wrapping up to hang it on the tree…</span>
+            <span>Santa heard your wish! ELISA will hang it on the tree right after goodbye…</span>
           </div>
         )}
 
@@ -305,18 +305,11 @@ export function CallSantaModal({
             <p>
               {endReason === 'timeout'
                 ? 'The North Pole blizzard cut our 60-second line! Ready to write your wish and hang it on the Christmas tree?'
-                : 'Ho ho ho! Ready to turn your wish into a velvet card and hang it on the Christmas tree?'}
+                : 'Ho ho ho! Didn’t catch your wish yet — want to write a velvet Wish Card instead?'}
             </p>
             <div className="santa-fallback-actions">
-              <button
-                type="button"
-                className="seal"
-                onClick={() => onOpenWishCard(null)}
-              >
-                <Sparkles size={17} /> Hang My Wish on the Tree
-              </button>
-              <button type="button" className="fc-btn fc-btn--wide" onClick={handleSwitchWrite}>
-                <PenLine size={15} /> Send a Postcard to a Friend
+              <button type="button" className="seal" onClick={handleSwitchWrite}>
+                <PenLine size={17} /> Write a Wish Instead
               </button>
             </div>
           </div>
