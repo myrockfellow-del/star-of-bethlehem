@@ -5,11 +5,13 @@ import gsap from 'gsap';
 import {
   BookOpen,
   ArrowRight,
+  ExternalLink,
   Mail,
   RotateCcw,
   Sparkles,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { ChristmasScene } from './components/scene/ChristmasScene';
 import { BethlehemLogo } from './components/ui/BethlehemLogo';
@@ -30,6 +32,7 @@ import {
 } from './services/wishRepository';
 import type { CreateWishInput, FlightEvent, WishItem } from './types/wish';
 import { soundFX } from './utils/soundEffects';
+import { isInAppBrowser } from './utils/deviceTier';
 
 export function App() {
   const quests=useQuests();
@@ -81,6 +84,17 @@ export function App() {
   const [mailboxChompSignal, setMailboxChompSignal] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const [inAppBannerOpen, setInAppBannerOpen] = useState(() => isInAppBrowser());
+  const isIosDevice = useMemo(
+    () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent),
+    []
+  );
+  const externalBrowserHref = useMemo(() => {
+    if (typeof window === 'undefined') return '?openExternalBrowser=1';
+    const next = new URL(window.location.href);
+    next.searchParams.set('openExternalBrowser', '1');
+    return next.toString();
+  }, []);
 
   const treeWishes = useMemo(
     () =>
@@ -326,7 +340,7 @@ export function App() {
         slotIndex: slotIdx,
         startedAt: performance.now(),
       });
-    }, 320);
+    }, 480);
   };
 
   const handleFlightComplete = useCallback((flight: FlightEvent) => {
@@ -397,6 +411,36 @@ export function App() {
           </button>
         </div>
       </header>
+      {inAppBannerOpen && !isModalOpen && !activeFlight && (
+        <div className="inapp-safari-bar" role="region" aria-label="Open in external browser">
+          <a
+            href={externalBrowserHref}
+            className="inapp-safari-link"
+            onClick={() => {
+              showToast(
+                isIosDevice
+                  ? 'Tip: If LINE stays in-app, tap ⋯ (bottom-right) → Open in Safari'
+                  : 'Tip: Tap ⋮ (top-right) → Open in Chrome'
+              );
+            }}
+          >
+            <ExternalLink size={13} />
+            <span>
+              {isIosDevice
+                ? 'Smoother 3D & Voice · Open in Safari'
+                : 'Smoother 3D & Voice · Open in Chrome'}
+            </span>
+          </a>
+          <button
+            type="button"
+            className="inapp-safari-close"
+            aria-label="Dismiss browser tip"
+            onClick={() => setInAppBannerOpen(false)}
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
       {isCardOpen&&!isModalOpen&&!activeFlight&&!quests.playing&&spotlight&&
         <button className="mobile-author" onClick={()=>{soundFX.playChime(spotlight.slotIndex??0);setSelectedWishId(spotlight.id);setHighlightedWishId(null)}}>
           <span aria-hidden>✦</span> Wish from <bdi>{spotlight.author}</bdi> · <em>Tap again to read</em>

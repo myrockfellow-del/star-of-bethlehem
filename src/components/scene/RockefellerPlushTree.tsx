@@ -13,7 +13,7 @@ export interface RockefellerPlushTreeProps {
   celebrateUntilRef: React.MutableRefObject<number>;
   shakeSignal: number;
   deliverySlot?: number;
-  deliveryStart?: number;
+  flightElapsedRef?: React.MutableRefObject<number>;
   position?: [number, number, number];
   scale?: number;
   children?: ReactNode;
@@ -231,7 +231,7 @@ const ROCKEFELLER_LIGHTS_FRAGMENT = /* glsl */ `
 export function RockefellerPlushTree({
   openProgressRef,
   celebrateUntilRef,
-  shakeSignal, deliverySlot, deliveryStart,
+  shakeSignal, deliverySlot, flightElapsedRef,
   position = TREE_CENTER,
   scale = 1,
   children,
@@ -529,7 +529,9 @@ export function RockefellerPlushTree({
 
       const slot = deliverySlot === undefined ? null : TREE_ORNAMENT_SLOTS[deliverySlot];
       // Hold the face forward for the entrance, then align the hanging loop before release.
-      const turn = deliveryStart === undefined ? 1 : THREE.MathUtils.smootherstep(performance.now()-deliveryStart,1200,2450);
+      const turn = deliverySlot === undefined || !flightElapsedRef
+        ? 1
+        : THREE.MathUtils.smootherstep(flightElapsedRef.current * 1000, 1200, 2450);
       const yaw = slot ? THREE.MathUtils.lerp(musicBoxRot,-Math.atan2(slot.position[0],slot.position[2]),turn) : musicBoxRot;
       treeGroupRef.current.rotation.y = THREE.MathUtils.damp(
         treeGroupRef.current.rotation.y,yaw,slot?16:1.65,delta);

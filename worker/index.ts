@@ -859,14 +859,25 @@ export default {
         return jsonResponse(200, { hasWish: false, author: '', wish: '' });
       }
 
-      const fallbackWish = userTranscript.slice(0, 200);
+      const normalizeCjkSpaces = (text: string) =>
+        text
+          .replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff。，！？、；：])/g, '$1')
+          .replace(/([。，！？、；：])\s+(?=[\u4e00-\u9fff])/g, '$1')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      const cleanUserTranscript = normalizeCjkSpaces(userTranscript);
+      const cleanModelTranscript = normalizeCjkSpaces(modelTranscript);
+      const fallbackWish = cleanUserTranscript.slice(0, 200);
       const fallbackExtract = () => {
         const nameMatch =
-          /(?:我是|我叫|叫我)\s*([A-Za-z0-9_\u4e00-\u9fff]{1,16})/i.exec(userTranscript) ||
-          /(?:my name is|i am|i'm|this is)\s+([A-Za-z][A-Za-z0-9_-]{0,18})/i.exec(userTranscript);
+          /(?:我是|我叫|叫我)\s*([A-Za-z0-9_\u4e00-\u9fff]{1,16})/i.exec(cleanUserTranscript) ||
+          /(?:my name is|i am|i'm|this is)\s+([A-Za-z][A-Za-z0-9_-]{0,18})/i.exec(cleanUserTranscript);
         const author = nameMatch?.[1]?.trim().slice(0, 24) || '';
-        const cleanedWish = userTranscript
+        const cleanedWish = cleanUserTranscript
           .replace(/^(?:哈囉|嗨|你好|聖誕老公公|聖誕老人|hi|hello|hey)(?:\s*santa)?[\s,，。！!]*/gi, '')
+          .replace(/^(?:我是|我叫|叫我)[A-Za-z0-9_\u4e00-\u9fff]{1,16}[\s,，。！!]*(?:然後|那|嗯|就是)?[\s,，。！!]*/i, '')
+          .replace(/^(?:my name is|i am|i'm|this is)\s+[A-Za-z][A-Za-z0-9_-]{0,18}[\s,，.!and]*/i, '')
           .trim()
           .slice(0, 200);
         return {
@@ -895,10 +906,10 @@ Return ONLY valid JSON with keys:
 - "wish": string (a warm, faithful written version of the caller's wish in the EXACT language the caller spoke—Traditional Chinese if Chinese, English if English—cleaning up filler words or minor speech-to-text typos without inventing new facts, max 200 chars)
 
 Caller transcript:
-${userTranscript}
+${cleanUserTranscript}
 
 Santa transcript (for name/context only):
-${modelTranscript}`;
+${cleanModelTranscript}`;
 
         const flashRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${SANTA_EXTRACT_MODEL_ID}:generateContent`,
@@ -933,7 +944,10 @@ ${modelTranscript}`;
           wish?: unknown;
         };
         const author = typeof parsed.author === 'string' ? parsed.author.trim().slice(0, 24) : '';
-        const wish = typeof parsed.wish === 'string' ? parsed.wish.trim().slice(0, 200) : '';
+        const wish =
+          typeof parsed.wish === 'string'
+            ? normalizeCjkSpaces(parsed.wish).slice(0, 200)
+            : '';
         return jsonResponse(200, {
           hasWish: Boolean(parsed.hasWish && wish),
           author,
@@ -954,6 +968,26 @@ ${modelTranscript}`;
       (request.method === 'GET' || request.method === 'HEAD') &&
       (pathname === '/' || pathname === '/index.html')
     ) {
+      // Server-side handoff for mobile LINE in-app browsers opened without ?openExternalBrowser=1
+      // (strictly skips LINE's OG link-preview bots like Line-Poker / Linespider / facebookexternalhit!)
+      const ua = request.headers.get('user-agent') || '';
+      if (
+        request.method === 'GET' &&
+        !url.searchParams.has('openExternalBrowser') &&
+        /\bLine\/\d/i.test(ua) &&
+        /Mobile|iPhone|iPad|Android/i.test(ua)
+      ) {
+        const target = new URL(url.toString());
+        target.searchParams.set('openExternalBrowser', '1');
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: target.toString(),
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+
       const assetRes = await env.ASSETS.fetch(new Request(new URL('/', url.origin), { method: 'GET' }));
       if (!assetRes.ok) return assetRes;
 

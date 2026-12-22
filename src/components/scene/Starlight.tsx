@@ -1,4 +1,4 @@
-import {useMemo,useRef} from 'react';
+import {useMemo,useRef,type MutableRefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as T from 'three';
 import type {FlightEvent} from '../../types/wish';
@@ -6,7 +6,15 @@ import {TREE_ORNAMENT_SLOTS} from '../../constants/palette';
 import {soundFX} from '../../utils/soundEffects';
 
 // One point cloud. The wish rises from the released loop, the finale falls from the star.
-export function Starlight({flight,encore}:{flight:FlightEvent|null;encore:number}){
+export function Starlight({
+  flight,
+  flightElapsedRef,
+  encore,
+}:{
+  flight:FlightEvent|null;
+  flightElapsedRef:MutableRefObject<number>;
+  encore:number;
+}){
   const points=useRef<T.Points>(null),heard=useRef('');
   const {seeds,u,reduce}=useMemo(()=>{
     const seeds=new Float32Array(216*3);
@@ -17,7 +25,7 @@ export function Starlight({flight,encore}:{flight:FlightEvent|null;encore:number
   useFrame(({gl})=>{
     if(!points.current)return;
     const now=performance.now();
-    const age=flight?(now-flight.startedAt-2920)/1000:(now-encore)/1000;
+    const age=flight?(flightElapsedRef.current-2.92):(now-encore)/1000;
     points.current.visible=!!(flight||encore)&&age>=0&&age<(flight?2.1:3.5);
     void reduce;
     if(!points.current.visible)return;

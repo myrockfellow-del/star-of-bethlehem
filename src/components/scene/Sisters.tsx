@@ -4,7 +4,7 @@ import {Contact} from './WinterLight';
 import {ease,phrase,useAct} from './Performance';
 import { Fabric, Pile, textile } from './Textiles';
 import { SafetyBeadEye } from './JellycatCharacterDrafts';
-import {memo,useEffect,useMemo,useRef} from 'react';
+import {memo,useEffect,useMemo,useRef,type MutableRefObject} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {RoundedBox} from '@react-three/drei';
 import {CatmullRomCurve3, Vector3, SphereGeometry, CylinderGeometry, DoubleSide, type Group} from 'three';
@@ -262,7 +262,17 @@ function Charis({toast}:{toast:Toast}){
   </group>
 }
 
-export function Elisa({toast,flying=false,startedAt}:{toast:Toast;flying?:boolean;startedAt?:number}){
+export function Elisa({
+  toast,
+  flying=false,
+  startedAt,
+  flightElapsedRef,
+}:{
+  toast:Toast;
+  flying?:boolean;
+  startedAt?:number;
+  flightElapsedRef?:MutableRefObject<number>;
+}){
   const root=useRef<Group>(null), legs=useRef<Group[]>([]), arms=useRef<Group[]>([]);
   const bag=useRef<Group>(null),head=useRef<Group>(null),skirt=useRef<Group>(null);
   const shadow=useRef<Group>(null),powder=useRef<Group>(null);
@@ -277,7 +287,9 @@ export function Elisa({toast,flying=false,startedAt}:{toast:Toast;flying?:boolea
     const now=performance.now();
     start.current??=now;
     const dt=Math.min(0.05,delta);
-    const t=Math.max(0,(now-(startedAt??start.current))*.001);
+    const t=flying && flightElapsedRef
+      ? flightElapsedRef.current
+      : Math.max(0,(now-(startedAt??start.current))*.001);
     const release=ease(t,2.85,3.45);
     const look=phrase(t,1.55,2.25,3.05,3.75);
     let frontFocus=0;

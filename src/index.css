@@ -965,3 +965,44 @@ dialog.letter:focus{outline:none}
   flex-direction:column;
   gap:9px;
 }
+
+.inapp-safari-bar{
+  position:fixed;
+  top:calc(56px + env(safe-area-inset-top));
+  left:50%;
+  transform:translateX(-50%);
+  z-index:26;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  max-width:calc(100vw - 24px);
+  padding:5px 8px 5px 12px;
+  border-radius:999px;
+  background:rgba(16,24,48,.88);
+  border:1px solid rgba(242,208,132,.52);
+  box-shadow:0 8px 22px rgba(4,8,20,.45);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+.inapp-safari-link{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:#ffebb8;
+  font:600 12px/1.2 Arial,sans-serif;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.inapp-safari-close{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:22px;
+  height:22px;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:rgba(255,244,218,.12);
+  color:rgba(255,244,218,.8);
+  cursor:pointer;
+}

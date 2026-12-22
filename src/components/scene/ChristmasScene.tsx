@@ -248,6 +248,7 @@ function FirstFrame({ready}:{ready?:()=>void}){
 
 export function ChristmasScene(props: ChristmasSceneProps) {
   const lite = useMemo(() => isInAppBrowser(), []);
+  const flightElapsedRef = useRef(0);
   const [compact,setCompact]=useState(()=>matchMedia('(max-width: 760px), (pointer: coarse)').matches);
   useEffect(()=>{
     const q=matchMedia('(max-width: 760px), (pointer: coarse)');
@@ -343,7 +344,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             celebrateUntilRef={props.celebrateUntilRef}
             shakeSignal={props.shakeSignal}
             deliverySlot={props.activeFlight?.slotIndex}
-            deliveryStart={props.activeFlight?.startedAt}
+            flightElapsedRef={flightElapsedRef}
           >
             <TreeWishOrnaments
               treeWishes={props.treeWishes}
@@ -369,9 +370,10 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             onShowToast={props.onShowToast}
           />
 
-          <Starlight flight={props.activeFlight} encore={props.encore??0}/>
+          <Starlight flight={props.activeFlight} flightElapsedRef={flightElapsedRef} encore={props.encore??0}/>
           <WishFlightStream
             activeFlight={props.activeFlight}
+            flightElapsedRef={flightElapsedRef}
             onFlightComplete={props.onFlightComplete}
           />
         </PopUpCardBase>
