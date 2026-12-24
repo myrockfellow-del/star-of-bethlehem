@@ -70,18 +70,21 @@ export function WishFlightStream({ activeFlight, flightElapsedRef, onFlightCompl
     ring.rotation.y = -0.55 * Math.atan2(x, z) * ease(t, 2.7, 3.6);
   });
 
-  if (!activeFlight) return null;
+  // Keep flying ELISA pre-mounted (visible toggled by activeFlight) so submitting a wish or hanging
+  // up a voice call NEVER causes a 1–3s geometry/shader compilation freeze on phones & tablets!
   return (
     <>
-      <group ref={courier}>
-        <Elisa flying flightElapsedRef={flightElapsedRef} toast={() => {}} />
+      <group ref={courier} visible={!!activeFlight} scale={0.001}>
+        <Elisa flying active={!!activeFlight} flightElapsedRef={flightElapsedRef} toast={() => {}} />
       </group>
-      <group ref={hook}>
-        <group position={[0, -0.278, 0]}>
-          <OrnamentBody type={activeFlight.wish.ornamentType} />
+      {activeFlight && (
+        <group ref={hook}>
+          <group position={[0, -0.278, 0]}>
+            <OrnamentBody type={activeFlight.wish.ornamentType} />
+          </group>
+          <pointLight color="#ffcf72" intensity={0.36} distance={1.25} />
         </group>
-        <pointLight color="#ffcf72" intensity={0.36} distance={1.25} />
-      </group>
+      )}
     </>
   );
 }

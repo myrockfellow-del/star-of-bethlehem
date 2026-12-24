@@ -265,11 +265,13 @@ function Charis({toast}:{toast:Toast}){
 export function Elisa({
   toast,
   flying=false,
+  active=true,
   startedAt,
   flightElapsedRef,
 }:{
   toast:Toast;
   flying?:boolean;
+  active?:boolean;
   startedAt?:number;
   flightElapsedRef?:MutableRefObject<number>;
 }){
@@ -282,7 +284,18 @@ export function Elisa({
   // Always orbit in the exact same direction (decreasing angle: right -> front -> left)
   // as Santa, Reindeer, Snowman, and all 4 Gift Boxes!
   const direction = -1;
+  useEffect(()=>{
+    if(!active){
+      start.current=null;
+      progressRef.current=0;
+      stepPhaseRef.current=0;
+      if(!flying && root.current){
+        root.current.position.set(0, 0.26, -2.42);
+      }
+    }
+  },[active,flying]);
   useFrame((_,delta)=>{
+    if(!active) return;
     if(!root.current || !head.current || !bag.current || !skirt.current) return;
     const now=performance.now();
     start.current??=now;
@@ -362,14 +375,14 @@ export function Elisa({
       arms.current[i].rotation.x=-.09;
     });
   },-1);
-  return <>
+  return <group visible={active}>
     {!flying&&<>
       <group ref={shadow}><Contact at={[0,0,0]} w={1.15} h={.62} strength={.68}/></group>
       <group ref={powder}>{Array.from({length:9},(_,i)=><mesh key={i} scale={0} raycast={()=>null}>
         <sphereGeometry args={[1,6,4]}/><meshBasicMaterial color="#f4fbff"/>
       </mesh>)}</group>
     </>}
-    <group ref={root} scale={flying?.78:0} onClick={e=>{e.stopPropagation();toast('ELISA')}}>
+    <group ref={root} scale={flying?.78:0} onClick={e=>{if(!active)return;e.stopPropagation();toast('ELISA')}}>
     {sides.map((d,i)=><group key={d}>
       <group position={[d*.115,.15,0]} ref={el=>{if(el)legs.current[i]=el}}>
         <Felt p={[0,-.168,0]} r={[.081,.212,.08]} c={cream}/>
@@ -390,9 +403,10 @@ export function Elisa({
     <Cord c="#84805e" r={.009} points={[[-.173,.634,-.07],[-.159,.675,.058],[-.099,.603,.171],[.04,.509,.219],[.168,.418,.29],[.24,.35,.322]]}/>
     <group ref={bag} position={[.208,.314,.316]} rotation={[0,.14,-.1]} scale={.95}><CatBag mint/></group>
     <group ref={head} position={[0,1,0]}><Face sun/></group>
-  </group></>
+  </group></group>
 }
 
 export function Sisters({elisa,toast}:{elisa:boolean;toast:Toast}){
-  return <><Charis toast={toast}/>{elisa && <Elisa toast={toast}/>}</>
+  // Keep scenic ELISA pre-mounted (toggled via visible) so entering every 10s never stalls tablets!
+  return <><Charis toast={toast}/><Elisa active={elisa} toast={toast}/></>
 }

@@ -260,7 +260,7 @@ export function ChristmasScene(props: ChristmasSceneProps) {
     <div className="fixed inset-0 h-full w-full">
       <Canvas
         shadows={lite ? false : 'soft'}
-        dpr={[1, lite ? 1.25 : compact ? 1.7 : 2]}
+        dpr={[1, lite ? 1.25 : compact ? 1.35 : 2]}
         resize={{ scroll: false, debounce: { scroll: 0, resize: 0 } }}
         frameloop={props.isModalOpen?"demand":"always"}
         camera={{ position: [0, 0.15, 11.3], fov: 40, near: 0.1, far: 120 }}

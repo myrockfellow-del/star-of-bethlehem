@@ -548,7 +548,13 @@ export function PlushFurMesh({
 }: PlushFurMeshProps) {
   const instRef = useRef<THREE.InstancedMesh>(null);
   const lite = useMemo(() => isInAppBrowser(), []);
-  const compact=useThree(s=>s.size.width<761);
+  const isTouchDevice = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(pointer: coarse)').matches,
+    []
+  );
+  const compact = useThree((s) => s.size.width < 761) || isTouchDevice;
   const shellCount=lite?3:compact?Math.max(4,Math.ceil(preset.shells*.66)):preset.shells;
   const showPile = !lite && !compact && (preset===FUR_PRESETS.creamSherpa || preset===FUR_PRESETS.santaWinePlush ||
     preset===FUR_PRESETS.reindeerShaggy || preset===FUR_PRESETS.snowmanVelour);
