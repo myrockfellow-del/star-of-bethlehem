@@ -302,6 +302,161 @@ export const FUR_PRESETS = {
     cloudContrast: 0.24,
     softDrift: 0.16,
   },
+  /* ===== Jolly GLB Model Presets (aligned with docs/jolly/MATERIAL_SPEC.md) ===== */
+  /** Santa coat & hat (#9E0821) — short lush plush retaining deep crimson shadows */
+  jollySantaCoat: {
+    rootColor: '#69091A',
+    baseColor: '#A61128',
+    tipColor: '#CF2B44',
+    sheenColor: '#FF9EAA',
+    sheenStrength: 0.42,
+    furLength: 0.036,
+    shells: 9,
+    fuzzScale: 28,
+    fuzzOpacity: 0.38,
+    cloudContrast: 0.22,
+    softDrift: 0.22,
+  },
+  /** Santa brushed downward cream beard (#FFFAEF) — fluffy soft downward drape */
+  jollySantaBeard: {
+    rootColor: '#E3D9C7',
+    baseColor: '#FFFAEF',
+    tipColor: '#FFFFFF',
+    sheenColor: '#FFFDF8',
+    sheenStrength: 0.54,
+    furLength: 0.062,
+    shells: 10,
+    fuzzScale: 22,
+    fuzzOpacity: 0.44,
+    cloudContrast: 0.25,
+    softDrift: 0.54,
+  },
+  /** Santa curly sherpa hat brim, cuffs & pom-pom (#FFFAEF) */
+  jollyCreamSherpa: {
+    rootColor: '#E2D8C6',
+    baseColor: '#FFFAEF',
+    tipColor: '#FFFFFF',
+    sheenColor: '#FFFDF8',
+    sheenStrength: 0.5,
+    furLength: 0.044,
+    shells: 9,
+    fuzzScale: 24,
+    fuzzOpacity: 0.42,
+    cloudContrast: 0.28,
+    softDrift: 0.26,
+  },
+  /** Santa forest-green plush pants (#0C3029) — low-sheen short plush */
+  jollySantaPants: {
+    rootColor: '#0A241F',
+    baseColor: '#123A32',
+    tipColor: '#285C51',
+    sheenColor: '#69998E',
+    sheenStrength: 0.28,
+    furLength: 0.028,
+    shells: 6,
+    fuzzScale: 26,
+    fuzzOpacity: 0.32,
+    cloudContrast: 0.2,
+    softDrift: 0.14,
+  },
+  /** Santa dark charcoal mittens & boots (#352C31) — low-sheen short plush */
+  jollyCharcoalPlush: {
+    rootColor: '#201A1D',
+    baseColor: '#352C31',
+    tipColor: '#54484F',
+    sheenColor: '#8B7D85',
+    sheenStrength: 0.28,
+    furLength: 0.026,
+    shells: 6,
+    fuzzScale: 26,
+    fuzzOpacity: 0.32,
+    cloudContrast: 0.2,
+    softDrift: 0.12,
+  },
+  /** Reindeer round camel-tan plush body & dangling legs (#CCA27C) — lush fine shaggy wool */
+  jollyReindeerBody: {
+    rootColor: '#7C573A',
+    baseColor: '#B88D67',
+    tipColor: '#DFC1A3',
+    sheenColor: '#FFEAD3',
+    sheenStrength: 0.48,
+    furLength: 0.06,
+    shells: 10,
+    fuzzScale: 28,
+    fuzzOpacity: 0.46,
+    cloudContrast: 0.26,
+    softDrift: 0.42,
+  },
+  /** Reindeer beige antlers & inner ears (#C49F80) — short soft suede */
+  jollyReindeerAntler: {
+    rootColor: '#9C7B5F',
+    baseColor: '#C49F80',
+    tipColor: '#E1C8B0',
+    sheenColor: '#F9EBDC',
+    sheenStrength: 0.32,
+    furLength: 0.018,
+    shells: 6,
+    fuzzScale: 28,
+    fuzzOpacity: 0.24,
+    cloudContrast: 0.18,
+    softDrift: 0.1,
+  },
+  /** Reindeer matte black velvet hooves (#19151E) */
+  jollyReindeerHoof: {
+    rootColor: '#100D14',
+    baseColor: '#1C1722',
+    tipColor: '#383042',
+    sheenColor: '#756C82',
+    sheenStrength: 0.34,
+    furLength: 0.024,
+    shells: 8,
+    fuzzScale: 26,
+    fuzzOpacity: 0.28,
+    cloudContrast: 0.18,
+    softDrift: 0.12,
+  },
+  /** Snowman pure creamy-white seamless plush body (#FFFAEF) */
+  jollySnowmanBody: {
+    rootColor: '#E8E0D2',
+    baseColor: '#FFFAEF',
+    tipColor: '#FFFFFF',
+    sheenColor: '#FFFFFF',
+    sheenStrength: 0.5,
+    furLength: 0.022,
+    shells: 10,
+    fuzzScale: 24,
+    fuzzOpacity: 0.32,
+    cloudContrast: 0.24,
+    softDrift: 0.14,
+  },
+  /** Snowman stubby orange plush nose (#FF6505) */
+  jollySnowmanNose: {
+    rootColor: '#C44500',
+    baseColor: '#FF6505',
+    tipColor: '#FF984D',
+    sheenColor: '#FFC99E',
+    sheenStrength: 0.38,
+    furLength: 0.012,
+    shells: 6,
+    fuzzScale: 30,
+    fuzzOpacity: 0.24,
+    cloudContrast: 0.22,
+    softDrift: 0.08,
+  },
+  /** Snowman cocoa velvet twig arms (#AF7246) */
+  jollySnowmanTwigs: {
+    rootColor: '#784826',
+    baseColor: '#AF7246',
+    tipColor: '#D69A6E',
+    sheenColor: '#F2C8A5',
+    sheenStrength: 0.36,
+    furLength: 0.014,
+    shells: 6,
+    fuzzScale: 26,
+    fuzzOpacity: 0.24,
+    cloudContrast: 0.24,
+    softDrift: 0.08,
+  },
 } satisfies Record<string, PlushFurPreset>;
 
 const NOISE_GLSL = /* glsl */ `
@@ -539,7 +694,12 @@ export function PlushFurMesh({
   receiveShadow = true,
 }: PlushFurMeshProps) {
   const instRef = useRef<THREE.InstancedMesh>(null);
-  const shellCount = preset.shells;
+  // Adaptive shell count on narrow/mobile viewports to preserve silhouette & FPS
+  const isCompactViewport =
+    typeof window !== 'undefined' && window.innerWidth < 768;
+  const shellCount = isCompactViewport
+    ? Math.max(4, Math.round(preset.shells * 0.55))
+    : preset.shells;
 
   const instancedGeo = useMemo(() => {
     const g = geometry.clone();
@@ -587,7 +747,9 @@ export function PlushFurMesh({
         uSheenStrength: { value: preset.sheenStrength },
         uFurLength: { value: preset.furLength },
         uFuzzScale: { value: preset.fuzzScale },
-        uFuzzOpacity: { value: preset.fuzzOpacity },
+        uFuzzOpacity: {
+          value: isCompactViewport ? Math.min(0.55, preset.fuzzOpacity * 1.25) : preset.fuzzOpacity,
+        },
         uCloudContrast: { value: preset.cloudContrast },
         uSoftDrift: { value: preset.softDrift },
       },

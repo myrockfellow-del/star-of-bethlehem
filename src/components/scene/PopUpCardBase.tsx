@@ -191,15 +191,17 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
     }
 
     if (popUpStageRef.current) {
-      const popRaw = THREE.MathUtils.clamp((p - 0.22) / 0.7, 0, 1);
+      // Wait until the hinged velvet cover cleanly clears the front edge (p > 0.28)
+      // so seated characters' dangling feet NEVER poke through while closed or half-open!
+      const popRaw = THREE.MathUtils.clamp((p - 0.28) / 0.66, 0, 1);
       const popEase =
         popRaw === 0 ? 0.001 : popRaw >= 1 ? 1 : 1 - Math.pow(1 - popRaw, 3);
 
-      popUpStageRef.current.visible = popRaw > 0.01;
+      popUpStageRef.current.visible = popRaw > 0.015;
       popUpStageRef.current.scale.set(
-        THREE.MathUtils.lerp(0.88, 1, popEase),
+        THREE.MathUtils.lerp(0.84, 1, popEase),
         Math.max(0.001, popEase),
-        THREE.MathUtils.lerp(0.88, 1, popEase)
+        THREE.MathUtils.lerp(0.76, 1, popEase)
       );
     }
   });
@@ -287,8 +289,8 @@ export function PopUpCardBase({ openProgressRef, children }: PopUpCardBaseProps)
           />
         </mesh>
 
-        {/* Central Frosted Ice Skating Rink (The Rink - frosty ice sheen + cozy snow-stone curb + gold inlay!) */}
-        <group position={[0, CARD_THICKNESS / 2 + 0.042, 0.25]}>
+        {/* Central Frosted Ice Skating Rink (The Rink - centered at z = 0.14 to clear seated book-edge characters) */}
+        <group position={[0, CARD_THICKNESS / 2 + 0.042, 0.14]}>
           {/* Rounded cozy oatmeal-stone border */}
           <mesh receiveShadow>
             <cylinderGeometry args={[2.72, 2.84, 0.048, 60]} />

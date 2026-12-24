@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
@@ -31,27 +31,27 @@ const FOCUS_META: Record<
 > = {
   all: {
     label: '全部同框',
-    subtitle: '三隻 Jellycat 配角比例與整體和諧度檢視（拖曳可 360° 旋轉、滾輪縮放、點擊角色可測試互動）',
-    target: [0, 0.56, 0.05],
-    distance: 5.15,
+    subtitle: 'Jolly 三隻 GLB 角色（Santa、雪人、麋鹿）同框比對 REFERENCE.png（拖曳 360° 旋轉、點擊測試互動）',
+    target: [0, 1.32, 0.2],
+    distance: 7.4,
   },
   santa: {
-    label: '🎅 圓球 Santa',
-    subtitle: '純球體酒紅長毛絨、柔滑暖蜜桃胖臉頰、極小豆豆眼、捲毛羊羔絨鬍帽與黑色羅紋燈芯絨短靴',
-    target: [-1.45, 0.56, 0.08],
-    distance: 2.85,
+    label: '🎅 Jolly Santa',
+    subtitle: 'Blender GLB + 雙層毛絨補殼（酒紅短絨、垂順白鬍子、捲毛帽沿、深綠褲與可揮動右手／帽球關節）',
+    target: [-1.9, 1.3, 0.2],
+    distance: 4.4,
   },
   reindeer: {
-    label: '🦌 長毛麋鹿',
-    subtitle: '蓬亂霜白焦糖長毛、軟趴趴長手長腳＋霧黑絨蹄、淺卡其三叉軟麂皮大鹿角與小毛耳',
-    target: [0, 0.58, 0.08],
-    distance: 2.85,
+    label: '🦌 Jolly 麋鹿',
+    subtitle: 'Blender GLB + 淺駝色長毛絨、短麂皮鹿角、微發光紅鼻（笑線不發光）、黑絨蹄與可擺動鹿角／雙腳',
+    target: [1.9, 1.38, 0.2],
+    distance: 4.5,
   },
   snowman: {
-    label: '⛄ 領結雪人',
-    subtitle: '極簡純白短毛絨不倒翁、黑色緞面小領結、3 顆迷你小黑點、圓滾橘豆鼻與三叉燈芯絨樹枝手',
-    target: [1.45, 0.5, 0.05],
-    distance: 2.65,
+    label: '⛄ Jolly 雪人',
+    subtitle: 'Blender GLB + 純白一體短絨雪糰、高光黑豆眼與黑領結、粉腮紅、橘鼻與咖啡色樹枝手（點擊自轉）',
+    target: [0, 1.02, 0.1],
+    distance: 2.8,
   },
   tree: {
     label: '🎄 絨毛聖誕樹',
@@ -138,17 +138,94 @@ function StudioCameraRig({
   );
 }
 
-/** Warm matte linen-wood coaster under each plush toy in the studio */
-function StudioCoaster({ x }: { x: number }) {
+/** Lightweight telemetry hook for studio FPS & draw call inspection (DOM badge when ?perf=1) */
+function StudioPerfMonitor() {
+  const { gl } = useThree();
+  const framesRef = useRef(0);
+  const lastRef = useRef(performance.now());
+  const badgeRef = useRef<HTMLDivElement | null>(null);
+  const frameCallsAccRef = useRef(0);
+  const frameTrisAccRef = useRef(0);
+  const lastCallsRef = useRef(0);
+  const lastTrisRef = useRef(0);
+
+  useEffect(() => {
+    const showBadge = new URLSearchParams(window.location.search).get('perf') === '1';
+    const origRender = gl.render.bind(gl);
+    gl.render = ((scene: THREE.Object3D, camera: THREE.Camera) => {
+      origRender(scene, camera);
+      frameCallsAccRef.current += gl.info.render.calls;
+      frameTrisAccRef.current += gl.info.render.triangles;
+    }) as typeof gl.render;
+
+    let el: HTMLDivElement | null = null;
+    if (showBadge) {
+      el = document.createElement('div');
+      el.id = 'star-perf-badge';
+      el.style.cssText =
+        'position:fixed;bottom:8px;left:8px;z-index:9999;background:rgba(43,33,24,0.9);color:#FAF7F2;font:11px/1.4 monospace;padding:6px 10px;border-radius:8px;border:1px solid rgba(229,193,88,0.5);pointer-events:none;max-width:92vw;';
+      document.body.appendChild(el);
+      badgeRef.current = el;
+    }
+    return () => {
+      gl.render = origRender;
+      el?.remove();
+      badgeRef.current = null;
+    };
+  }, [gl]);
+
+  useFrame(() => {
+    if (frameCallsAccRef.current > 0) {
+      lastCallsRef.current = frameCallsAccRef.current;
+      lastTrisRef.current = frameTrisAccRef.current;
+      frameCallsAccRef.current = 0;
+      frameTrisAccRef.current = 0;
+    }
+    framesRef.current += 1;
+    const now = performance.now();
+    if (now - lastRef.current >= 500) {
+      const fps = Math.round((framesRef.current * 1000) / (now - lastRef.current));
+      framesRef.current = 0;
+      lastRef.current = now;
+      const perfMem = (performance as Performance & { memory?: { usedJSHeapSize: number } })
+        .memory;
+      const stats = {
+        fps,
+        drawCalls: lastCallsRef.current || gl.info.render.calls,
+        triangles: lastTrisRef.current || gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        memoryMB: perfMem ? +(perfMem.usedJSHeapSize / (1024 * 1024)).toFixed(1) : null,
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+        dpr: window.devicePixelRatio,
+        ua: navigator.userAgent,
+      };
+      (window as unknown as Record<string, unknown>).__STAR_PERF__ = stats;
+      if (badgeRef.current) {
+        badgeRef.current.textContent = `PERF fps=${stats.fps} calls=${stats.drawCalls} tris=${stats.triangles} geo=${stats.geometries} tex=${stats.textures} memMB=${stats.memoryMB ?? 'n/a'} vp=${stats.viewport} dpr=${stats.dpr} | ${stats.ua}`;
+      }
+    }
+  });
+  return null;
+}
+
+/** Raised book-edge style studio bench so sitting Santa & Reindeer dangle legs naturally */
+function StudioSittingBench() {
   return (
-    <group position={[x, 0.008, 0.06]}>
-      <mesh receiveShadow>
-        <cylinderGeometry args={[0.56, 0.58, 0.016, 48]} />
-        <meshStandardMaterial color="#E6DDD0" roughness={0.92} />
+    <group position={[0, 0.27, -0.35]}>
+      {/* Warm oatmeal paper book-edge plinth (top surface at y = 0.54, front edge at z = 0.45) */}
+      <mesh receiveShadow castShadow>
+        <boxGeometry args={[6.4, 0.54, 1.6]} />
+        <meshStandardMaterial color="#EFE7DA" roughness={0.92} />
       </mesh>
-      <mesh position={[0, 0.009, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.51, 0.535, 48]} />
-        <meshStandardMaterial color="#D5C6B2" roughness={0.95} />
+      {/* Subtle royal velvet red book-edge front trim + champagne gold pinstripe */}
+      <mesh position={[0, -0.22, 0.805]}>
+        <boxGeometry args={[6.42, 0.1, 0.02]} />
+        <meshStandardMaterial color="#7B1E26" roughness={0.82} />
+      </mesh>
+      <mesh position={[0, 0.25, 0.805]}>
+        <boxGeometry args={[6.42, 0.03, 0.02]} />
+        <meshStandardMaterial color="#E5C158" metalness={0.82} roughness={0.26} />
       </mesh>
     </group>
   );
@@ -162,7 +239,6 @@ export function CharacterReviewStudio() {
   const [anglePreset, setAnglePreset] = useState<AnglePreset>('front');
   const [presetTrigger, setPresetTrigger] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [showGift, setShowGift] = useState(true);
   const [shakeSignal, setShakeSignal] = useState(0);
   const [chompSignal, setChompSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -195,7 +271,7 @@ export function CharacterReviewStudio() {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, 1.38, 5.1], fov: 36, near: 0.1, far: 60 }}
+        camera={{ position: [0, 2.35, 7.4], fov: 36, near: 0.1, far: 60 }}
         gl={{
           antialias: true,
           outputColorSpace: THREE.SRGBColorSpace,
@@ -264,6 +340,7 @@ export function CharacterReviewStudio() {
         </mesh>
 
         <ContactShadows
+          frames={1}
           position={[0, 0.018, 0.06]}
           opacity={isDarkBackdrop ? 0.45 : 0.34}
           scale={isDarkBackdrop ? 8.5 : 7.5}
@@ -271,6 +348,8 @@ export function CharacterReviewStudio() {
           far={2.2}
           color={isDarkBackdrop ? '#090D18' : '#4A392B'}
         />
+
+        <StudioPerfMonitor />
 
         {isTreeMode ? (
           <RockefellerPlushTree
@@ -309,32 +388,31 @@ export function CharacterReviewStudio() {
             />
           </group>
         ) : (
-          <>
-            {/* Subtle Round Display Coasters */}
-            <StudioCoaster x={-1.45} />
-            <StudioCoaster x={0} />
-            <StudioCoaster x={1.45} />
+          <Suspense fallback={null}>
+            {/* Raised book-edge bench (top at y=0.54, front edge at z=0.45) matching REFERENCE.png! */}
+            <StudioSittingBench />
 
-            {/* THE 3 SCULPTED JELLYCAT CHARACTER DRAFTS */}
+            {/* THE 3 JOLLY GLB CHARACTERS WITH PLUSH FUR SHELLS & INTERACTIVE PIVOTS */}
             <SphericalMochiSanta
-              position={[-1.45, 0.016, 0.05]}
+              position={[-1.9, 0.54, 0.05]}
+              rotation={[0, 0.1, 0]}
+              scale={1.0}
+              onShowToast={showToast}
+            />
+
+            <MinimalistBowtieSnowman
+              position={[0, 0.54, -0.05]}
               scale={1.0}
               onShowToast={showToast}
             />
 
             <ShaggyDangleReindeer
-              position={[0, 0.016, 0.0]}
-              scale={1.0}
-              showSideGift={showGift}
-              onShowToast={showToast}
-            />
-
-            <MinimalistBowtieSnowman
-              position={[1.45, 0.016, 0.05]}
+              position={[1.9, 0.54, 0.05]}
+              rotation={[0, -0.07, 0]}
               scale={1.0}
               onShowToast={showToast}
             />
-          </>
+          </Suspense>
         )}
 
         <StudioCameraRig
@@ -470,17 +548,9 @@ export function CharacterReviewStudio() {
               📮 測試郵筒吞信
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => setShowGift((v) => !v)}
-              className={`cursor-pointer rounded-full px-3 py-1 font-bold transition ${
-                showGift
-                  ? 'bg-[#2EC4B6]/20 text-[#1D6B63]'
-                  : 'text-[#695647] hover:bg-[#ECE2D4]'
-              }`}
-            >
-              {showGift ? '🎁 麋鹿腳邊禮物：開' : '🎁 麋鹿腳邊禮物：關'}
-            </button>
+            <span className="px-2 text-[11px] font-bold text-[#7A6756]">
+              點擊 Santa／雪人／麋鹿測試互動 ✨
+            </span>
           )}
         </div>
       </div>

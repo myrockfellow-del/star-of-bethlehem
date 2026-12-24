@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls, Stars } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
@@ -73,6 +73,80 @@ function StarrySkyDome() {
   );
 }
 
+/** Lightweight telemetry hook exposing live FPS, draw calls & memory to window.__STAR_PERF__ (and DOM badge when ?perf=1) */
+function ScenePerfMonitor() {
+  const { gl } = useThree();
+  const framesRef = useRef(0);
+  const lastSampleRef = useRef(performance.now());
+  const fpsRef = useRef(60);
+  const badgeRef = useRef<HTMLDivElement | null>(null);
+  const frameCallsAccRef = useRef(0);
+  const frameTrisAccRef = useRef(0);
+  const lastCallsRef = useRef(0);
+  const lastTrisRef = useRef(0);
+
+  useEffect(() => {
+    const showBadge = new URLSearchParams(window.location.search).get('perf') === '1';
+    const origRender = gl.render.bind(gl);
+    gl.render = ((scene: THREE.Object3D, camera: THREE.Camera) => {
+      origRender(scene, camera);
+      frameCallsAccRef.current += gl.info.render.calls;
+      frameTrisAccRef.current += gl.info.render.triangles;
+    }) as typeof gl.render;
+
+    let el: HTMLDivElement | null = null;
+    if (showBadge) {
+      el = document.createElement('div');
+      el.id = 'star-perf-badge';
+      el.style.cssText =
+        'position:fixed;bottom:8px;left:8px;z-index:9999;background:rgba(10,17,40,0.88);color:#FAF7F2;font:11px/1.4 monospace;padding:6px 10px;border-radius:8px;border:1px solid rgba(229,193,88,0.5);pointer-events:none;max-width:92vw;';
+      document.body.appendChild(el);
+      badgeRef.current = el;
+    }
+    return () => {
+      gl.render = origRender;
+      el?.remove();
+      badgeRef.current = null;
+    };
+  }, [gl]);
+
+  useFrame(() => {
+    if (frameCallsAccRef.current > 0) {
+      lastCallsRef.current = frameCallsAccRef.current;
+      lastTrisRef.current = frameTrisAccRef.current;
+      frameCallsAccRef.current = 0;
+      frameTrisAccRef.current = 0;
+    }
+    framesRef.current += 1;
+    const now = performance.now();
+    const elapsed = now - lastSampleRef.current;
+    if (elapsed >= 500) {
+      fpsRef.current = Math.round((framesRef.current * 1000) / elapsed);
+      framesRef.current = 0;
+      lastSampleRef.current = now;
+      const perfMem = (performance as Performance & { memory?: { usedJSHeapSize: number } })
+        .memory;
+      const stats = {
+        fps: fpsRef.current,
+        drawCalls: lastCallsRef.current || gl.info.render.calls,
+        triangles: lastTrisRef.current || gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        textures: gl.info.memory.textures,
+        memoryMB: perfMem ? +(perfMem.usedJSHeapSize / (1024 * 1024)).toFixed(1) : null,
+        viewport: `${window.innerWidth}x${window.innerHeight}`,
+        dpr: window.devicePixelRatio,
+        ua: navigator.userAgent,
+      };
+      (window as unknown as Record<string, unknown>).__STAR_PERF__ = stats;
+      if (badgeRef.current) {
+        badgeRef.current.textContent = `PERF fps=${stats.fps} calls=${stats.drawCalls} tris=${stats.triangles} geo=${stats.geometries} tex=${stats.textures} memMB=${stats.memoryMB ?? 'n/a'} vp=${stats.viewport} dpr=${stats.dpr} | ${stats.ua}`;
+      }
+    }
+  });
+
+  return null;
+}
+
 /** Smoothly guides camera during scroll opening ritual, then hands over bounded OrbitControls */
 function CameraRig({
   openProgressRef,
@@ -84,10 +158,14 @@ function CameraRig({
   selectedWish: WishItem | null;
 }) {
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const hasUnlockedRef = useRef(false);
   const targetLook = useRef(new THREE.Vector3(0, 0.12, 0));
   const targetCamPos = useRef(new THREE.Vector3(0, 0.15, 11.4));
+  const isPortrait = size.width < size.height;
+  const portraitExtraZ = isPortrait
+    ? THREE.MathUtils.clamp((1 - size.width / Math.max(1, size.height)) * 16.5, 0, 10.5)
+    : 0;
 
   // Focus gently toward selected wish ornament when opening parchment reader
   useEffect(() => {
@@ -116,14 +194,14 @@ function CameraRig({
       const midArcY = Math.sin(ease * Math.PI) * 0.65;
 
       targetCamPos.current.set(
-        THREE.MathUtils.lerp(0, 0.12, ease),
-        THREE.MathUtils.lerp(0.15, 4.55, ease) + midArcY,
-        THREE.MathUtils.lerp(11.3, 11.1, ease) + midArcZ
+        THREE.MathUtils.lerp(0, 0.08, ease),
+        THREE.MathUtils.lerp(0.15, 4.45, ease) + midArcY + portraitExtraZ * 0.12 * ease,
+        THREE.MathUtils.lerp(11.3, 11.75, ease) + midArcZ + portraitExtraZ
       );
       targetLook.current.set(
         0,
-        THREE.MathUtils.lerp(0.12, 1.92, ease),
-        THREE.MathUtils.lerp(0.35, -0.15, ease)
+        THREE.MathUtils.lerp(0.12, 1.76, ease),
+        THREE.MathUtils.lerp(0.35, -0.06, ease)
       );
 
       const alpha = Math.min(1, delta * 6.0);
@@ -160,7 +238,7 @@ function CameraRig({
       dampingFactor={0.07}
       enablePan={false}
       minDistance={5.2}
-      maxDistance={13.5}
+      maxDistance={isPortrait ? 26 : 14.5}
       minPolarAngle={Math.PI * 0.16}
       maxPolarAngle={Math.PI * 0.47}
       minAzimuthAngle={-Math.PI * 0.44}
@@ -264,10 +342,12 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             />
           </RockefellerPlushTree>
 
-          <JellycatCharacters
-            santaWaveSignal={props.santaWaveSignal}
-            onShowToast={props.onShowToast}
-          />
+          <Suspense fallback={null}>
+            <JellycatCharacters
+              santaWaveSignal={props.santaWaveSignal}
+              onShowToast={props.onShowToast}
+            />
+          </Suspense>
 
           <SceneProps
             isCardOpen={props.isCardOpen}
@@ -281,6 +361,8 @@ export function ChristmasScene(props: ChristmasSceneProps) {
             onFlightComplete={props.onFlightComplete}
           />
         </PopUpCardBase>
+
+        <ScenePerfMonitor />
 
         {/* Pom-Pom Snow Particles & Clickable Felt Clouds */}
         <PomPomSnowSystem

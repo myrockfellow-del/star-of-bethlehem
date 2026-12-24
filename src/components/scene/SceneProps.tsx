@@ -1080,25 +1080,25 @@ export interface GiftBoxConfig {
 
 export const GIFT_BOXES: GiftBoxConfig[] = [
   {
-    position: [-1.05, 0.02, 2.38],
+    position: [-0.88, 0.02, 1.98],
     rotationY: 0.25,
     boxColor: '#D92B3D',
     sheenColor: '#FF9BA5',
     ribbonColor: '#F2CA5C',
-    scale: 0.96,
+    scale: 0.92,
     easterEgg: '🎁 彩蛋小紙條：「願你今年收到的每份驚喜，都像剛出爐的薑餅一樣暖呼呼！」',
   },
   {
-    position: [1.35, 0.02, 2.42],
+    position: [1.02, 0.02, 1.96],
     rotationY: -0.35,
     boxColor: '#25B3A6',
     sheenColor: '#9FF2E9',
     ribbonColor: '#FAF5EB',
-    scale: 0.88,
+    scale: 0.86,
     easterEgg: '🎁 彩蛋小紙條：「別忘了抬頭點點天上的羊毛氈雲朵，會有驚喜飄雪喔！」',
   },
   {
-    position: [-2.42, 0.02, 0.55],
+    position: [-2.52, 0.02, 0.45],
     rotationY: 0.65,
     boxColor: '#F2AE1C',
     sheenColor: '#FFE8A3',
@@ -1107,8 +1107,8 @@ export const GIFT_BOXES: GiftBoxConfig[] = [
     easterEgg: '🎁 彩蛋小紙條：「Merry Christmas！平安夜的伯利恆星光正為你閃耀 ✨」',
   },
   {
-    position: [2.98, 0.02, 1.92],
-    rotationY: -0.58,
+    position: [3.16, 0.02, 1.88],
+    rotationY: -0.52,
     boxColor: '#A6228F',
     sheenColor: '#F59CE4',
     ribbonColor: '#FFD166',
@@ -1296,10 +1296,10 @@ export function SceneProps({
   onShowToast,
 }: ScenePropsConfig) {
   const lampPositions: [number, number, number][] = [
-    [-3.35, 0.02, 2.35],
-    [3.35, 0.02, 2.35],
-    [-2.45, 0.02, -1.25],
-    [2.45, 0.02, -1.25],
+    [-3.72, 0.02, 2.35],
+    [3.72, 0.02, 2.35],
+    [-2.55, 0.02, -1.25],
+    [2.55, 0.02, -1.25],
   ];
 
   return (

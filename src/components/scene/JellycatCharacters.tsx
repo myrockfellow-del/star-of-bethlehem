@@ -13,22 +13,23 @@ interface CharactersProps {
 }
 
 /**
- * Skates our finalized Minimalist Bowtie Snowman smoothly around The Rink
- * along a circular frozen-ice orbit while keeping its roly-poly waddle & click-spin!
+ * Skates the Jolly Minimalist Bowtie Snowman smoothly around The Rink
+ * along a circular frozen-ice orbit (r = 2.02 around [0, 0.08, 0.14]) so it stays
+ * completely clear of both the 6-tier Rockefeller tree skirt and the book-edge
+ * seated Santa & Reindeer!
  */
 function SkatingRinkSnowman({ onShowToast }: { onShowToast: (msg: string) => void }) {
   const orbitGroupRef = useRef<THREE.Group>(null);
-  const angleRef = useRef(0.5);
+  const angleRef = useRef(1.26); // Starts gracefully gliding across the front-center of the rink
 
   useFrame((_, delta) => {
-    angleRef.current += Math.min(0.05, delta) * 0.42;
-    const r = 2.08;
+    angleRef.current += Math.min(0.05, delta) * 0.24;
+    const r = 2.02;
     const x = Math.cos(angleRef.current) * r;
-    const z = 0.25 + Math.sin(angleRef.current) * r;
+    const z = 0.14 + Math.sin(angleRef.current) * r;
 
     if (orbitGroupRef.current) {
       orbitGroupRef.current.position.set(x, 0.08, z);
-      // Face tangent direction of circular skating orbit
       orbitGroupRef.current.rotation.y = -angleRef.current;
     }
   });
@@ -50,25 +51,25 @@ export function JellycatCharacters({
 }: CharactersProps) {
   return (
     <group>
-      {/* 1. 圓球麻糬 Santa — guards the North Pole red mailbox */}
+      {/* 1. Jolly 圓胖 Santa — seated on the front-left book edge with dangling boots */}
       <SphericalMochiSanta
-        position={[-1.92, 0.02, 2.25]}
-        rotation={[0, 0.32, 0]}
-        scale={0.94}
+        position={[-2.06, 0.02, 2.9]}
+        rotation={[0, 0.12, 0]}
+        scale={0.86}
         waveSignal={santaWaveSignal}
         onShowToast={onShowToast}
       />
 
-      {/* 2. 蓬亂長毛黑蹄麋鹿 — sits casually beside the Rockefeller tree with gift box */}
+      {/* 2. Jolly 圓胖麋鹿 — seated on the front-right book edge with dangling black hooves */}
       <ShaggyDangleReindeer
-        position={[2.28, 0.02, 1.48]}
-        rotation={[0, -0.52, 0]}
-        scale={0.94}
-        showSideGift
+        position={[2.06, 0.02, 2.9]}
+        rotation={[0, -0.1, 0]}
+        scale={0.86}
+        showSideGift={false}
         onShowToast={onShowToast}
       />
 
-      {/* 3. 極簡黑領結樹枝手胖雪人 — glides smoothly around The Rink */}
+      {/* 3. Jolly 極簡黑領結胖雪人 — glides smoothly around The Rink */}
       <SkatingRinkSnowman onShowToast={onShowToast} />
     </group>
   );
